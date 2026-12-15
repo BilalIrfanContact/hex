@@ -23,12 +23,13 @@ import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Hex's floating mic: an accessibility service that draws a small round mic button docked to a screen edge whenever
- * an editable text field is focused in any app and a keyboard is up, and removes it otherwise. The button is an
- * accessibility overlay (no "Display over other apps" permission) that never takes focus, so tapping or dragging it
- * leaves the field focused and the keyboard up. Dragging it and letting go docks it to the nearest edge of the screen
- * above the keyboard ([ButtonDock]). A tap dictates ([FloatingDictation]): the button turns into a [RecordingBar] at the
- * same dock until the dictation ends, and that bar stays even if the field or the keyboard goes meanwhile. */
+/** Hex's floating mic: an accessibility service that draws a small round button docked to the screen's left or right
+ * side whenever an editable text field is focused in any app and a keyboard is up, and removes it otherwise. The button
+ * is an accessibility overlay (no "Display over other apps" permission) that never takes focus, so tapping or dragging
+ * it leaves the field focused and the keyboard up. Dragging it and letting go docks it to the nearer side, at the
+ * height it was dropped above the keyboard ([ButtonDock]). A tap dictates ([FloatingDictation]): the button turns into
+ * a [RecordingBar] at the same dock until the dictation ends, and that bar stays even if the field or the keyboard goes
+ * meanwhile. */
 class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val update = Runnable {
@@ -43,11 +44,10 @@ class FloatingButtonService : AccessibilityService() {
     private var dictation: FloatingDictation? = null
     private var phase = SpeechPhase.Idle
     private val prefs by lazy { getSharedPreferences("floating", MODE_PRIVATE) }
-    /** Where the button rests, remembered across shows and restarts. By default a third of the way down the right
-     * edge, clear of chat apps' compose row and send button. */
+    /** Where the button rests, remembered across shows and restarts ([ButtonDock.saved], which also reads a top or
+     * bottom dock saved by earlier builds). */
     private var dock: Dock
-        get() = Dock(Edge.entries.firstOrNull { it.name == prefs.getString(EDGE, null) } ?: Edge.RIGHT,
-            prefs.getFloat(FRACTION, 1 / 3f))
+        get() = ButtonDock.saved(prefs.getString(EDGE, null), prefs.getFloat(FRACTION, ButtonDock.DEFAULT.fraction))
         set(value) = prefs.edit().putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction).apply()
     /** Where the button may go for the latest screen and keyboard; a drop snaps within it. */
     private var area = Bounds(0, 0, 0, 0)
@@ -146,7 +146,7 @@ class FloatingButtonService : AccessibilityService() {
         update.run()
     }
 
-    /** Drags the button with the finger once it moves past the touch slop, then snaps it to the nearest edge on
+    /** Drags the button with the finger once it moves past the touch slop, then snaps it to the nearer side on
      * release (or cancel). Anything shorter is a tap. */
     private fun dragToDock() = object : View.OnTouchListener {
         val slop = ViewConfiguration.get(this@FloatingButtonService).scaledTouchSlop
