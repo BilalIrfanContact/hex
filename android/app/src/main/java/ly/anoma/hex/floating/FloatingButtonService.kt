@@ -5,15 +5,11 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,8 +18,8 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
-import android.widget.ImageView
-import ly.anoma.hex.R
+import android.widget.FrameLayout
+import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -31,11 +27,21 @@ import kotlin.math.roundToInt
  * an editable text field is focused in any app and a keyboard is up, and removes it otherwise. The button is an
  * accessibility overlay (no "Display over other apps" permission) that never takes focus, so tapping or dragging it
  * leaves the field focused and the keyboard up. Dragging it and letting go docks it to the nearest edge of the screen
- * above the keyboard ([ButtonDock]). A tap types a stand-in word at the cursor until dictation lands. */
+ * above the keyboard ([ButtonDock]). A tap dictates ([FloatingDictation]): the button turns into a [RecordingBar] at the
+ * same dock until the dictation ends, and that bar stays even if the field or the keyboard goes meanwhile. */
 class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
-    private val update = Runnable { place(keyboardTop()?.takeIf { focusedEditable() != null }) }
-    private var button: View? = null
+    private val update = Runnable {
+        val top = keyboardTop()
+        place(if (phase != SpeechPhase.Idle) top ?: Int.MAX_VALUE else top?.takeIf { focusedEditable() != null })
+    }
+    /** The overlay window's view, holding [mic] and [bar] (one shows at a time), while it is shown. */
+    private var button: FrameLayout? = null
+    private var mic: View? = null
+    private var bar: RecordingBar? = null
+    /** Made on the first tap, so the service costs nothing until then. */
+    private var dictation: FloatingDictation? = null
+    private var phase = SpeechPhase.Idle
     private val prefs by lazy { getSharedPreferences("floating", MODE_PRIVATE) }
     /** Where the button rests, remembered across shows and restarts. By default a third of the way down the right
      * edge, clear of chat apps' compose row and send button. */
@@ -66,6 +72,8 @@ class FloatingButtonService : AccessibilityService() {
 
     override fun onDestroy() {
         main.removeCallbacks(update)
+        dictation?.close()
+        phase = SpeechPhase.Idle
         place(null)
         super.onDestroy()
     }
@@ -74,13 +82,14 @@ class FloatingButtonService : AccessibilityService() {
     private fun keyboardTop(): Int? = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { Rect().also(it::getBoundsInScreen).top }
 
-    /** Shows the button at its [dock] for a keyboard whose top is at [keyboardTop], or removes it when that is null. */
+    /** Shows the button at its [dock] (the bar, while dictating) for a keyboard whose top is at [keyboardTop] (beyond
+     * the screen: none), or removes it when that is null. */
     @SuppressLint("RtlHardcoded") // x counts from the screen's left in every locale, as the keyboard's bounds do
     private fun place(keyboardTop: Int?) {
         val shown = button
         if (keyboardTop == null) {
             if (shown != null) windowManager.removeView(shown)
-            button = null
+            button = null; mic = null; bar = null
             dragging = false // a drag cut short by the keyboard closing may never see its release
             return
         }
@@ -90,9 +99,17 @@ class FloatingButtonService : AccessibilityService() {
         area = ButtonDock.bounds(metrics.bounds.width(), metrics.bounds.height(), insets.left, insets.top, insets.right,
             insets.bottom, keyboardTop, dp(SIZE_DP), dp(MARGIN_DP))
         if (dragging) return
-        val (x, y) = ButtonDock.position(area, dock)
-        if (shown != null) return move(shown, x, y)
-        val params = WindowManager.LayoutParams(dp(SIZE_DP), dp(SIZE_DP),
+        val busy = phase != SpeechPhase.Idle
+        val width = dp(if (busy) BAR_DP else SIZE_DP)
+        val (x, y) = if (busy) ButtonDock.expanded(area, dock, dp(SIZE_DP), width) else ButtonDock.position(area, dock)
+        if (shown != null) {
+            mic?.visibility = if (busy) View.GONE else View.VISIBLE
+            bar?.visibility = if (busy) View.VISIBLE else View.GONE
+            // Permission-free in an overlay: a long dictation outlasts the screen timeout, as in the keyboard.
+            shown.keepScreenOn = busy
+            return move(shown, x, y, width)
+        }
+        val params = WindowManager.LayoutParams(width, dp(SIZE_DP),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
@@ -104,14 +121,29 @@ class FloatingButtonService : AccessibilityService() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
         }
-        button = micButton().also { windowManager.addView(it, params) }
+        val window = FrameLayout(this)
+        mic = dictateButton().also { window.addView(it) }
+        bar = RecordingBar(this, cancel = { dictation?.cancel() }, finish = { dictation?.finish() })
+            .also { window.addView(it); it.status(phase) }
+        button = window
+        windowManager.addView(window, params)
+        place(keyboardTop) // shows the mic or the bar
     }
 
-    /** Moves the button's window so its top-left is at ([x], [y]) in screen pixels, if it is still shown. */
-    private fun move(view: View, x: Int, y: Int) {
+    /** Moves the window to ([x], [y]) in screen pixels, [width] wide, if it is still shown. */
+    private fun move(view: View, x: Int, y: Int, width: Int? = null) {
         val params = view.layoutParams as WindowManager.LayoutParams
-        if (!view.isAttachedToWindow || (params.x == x && params.y == y)) return
-        windowManager.updateViewLayout(view, params.apply { this.x = x; this.y = y })
+        val wide = width ?: params.width
+        if (!view.isAttachedToWindow || (params.x == x && params.y == y && params.width == wide)) return
+        windowManager.updateViewLayout(view, params.apply { this.x = x; this.y = y; this.width = wide })
+    }
+
+    /** A dictation's phase changed: the bar shows its state, and the window becomes the bar or the button again. */
+    private fun dictating(next: SpeechPhase) {
+        phase = next
+        bar?.status(next)
+        main.removeCallbacks(update)
+        update.run()
     }
 
     /** Drags the button with the finger once it moves past the touch slop, then snaps it to the nearest edge on
@@ -125,7 +157,8 @@ class FloatingButtonService : AccessibilityService() {
         var moved = false
 
         override fun onTouch(view: View, event: MotionEvent): Boolean {
-            val params = view.layoutParams as WindowManager.LayoutParams
+            val window = button ?: return false
+            val params = window.layoutParams as WindowManager.LayoutParams
             val dx = event.rawX - downX
             val dy = event.rawY - downY
             when (event.actionMasked) {
@@ -138,11 +171,11 @@ class FloatingButtonService : AccessibilityService() {
                     moved = true
                     dragging = true
                     view.isPressed = false
-                    move(view, startX + dx.roundToInt(), startY + dy.roundToInt())
+                    move(window, startX + dx.roundToInt(), startY + dy.roundToInt())
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
-                    if (moved) settle(view, ButtonDock.snap(area, params.x, params.y))
+                    if (moved) settle(window, ButtonDock.snap(area, params.x, params.y))
                     else if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
                 }
             }
@@ -169,39 +202,20 @@ class FloatingButtonService : AccessibilityService() {
         }
     }
 
-    /** The keyboard's round key look (key fill, pressed fill, ink mic) with a rule outline, as it sits over the app. */
-    private fun micButton() = ImageView(this).apply {
-        setImageResource(R.drawable.ic_mic)
-        imageTintList = ColorStateList.valueOf(getColor(R.color.ink))
-        val pad = dp(11)
-        setPadding(pad, pad, pad, pad)
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), oval(R.color.pressed))
-            addState(intArrayOf(), oval(R.color.key))
-        }
-        contentDescription = getString(R.string.home_dictate)
-        // "hello" stands in for dictated text until dictation lands in the next slice.
+    /** [micButton] that dictates on a tap and docks elsewhere when dragged. */
+    private fun dictateButton() = micButton(this).apply {
         setOnClickListener {
-            val field = focusedEditable()
-            Log.i(TAG, when {
-                field == null -> "no field"
-                insertAtCursor(field, "hello") -> "inserted"
-                else -> "refused"
-            })
+            (dictation ?: FloatingDictation(this@FloatingButtonService, ::dictating) { bar?.setLevel(it) }
+                .also { dictation = it }).start()
         }
         setOnTouchListener(dragToDock())
     }
 
-    private fun oval(fill: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(getColor(fill))
-        setStroke(dp(1), getColor(R.color.rule))
-    }
-
     private companion object {
-        const val TAG = "HexFloating"
         const val SETTLE_MS = 100L
         const val SIZE_DP = 44
+        /** The recording bar's width: ✕, a waveform and ✓. */
+        const val BAR_DP = 172
         const val MARGIN_DP = 12
         const val SNAP_MS = 150L
         const val EDGE = "dock_edge"

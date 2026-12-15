@@ -1,5 +1,6 @@
 package ly.anoma.hex.floating
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +21,7 @@ import kotlin.math.roundToInt
  * keyboard's voice bar ([ly.anoma.hex.keyboard.VoiceBarView]): ✕ on a modifier key, ✓ on a plain key, in a sheet-coloured
  * well, here with the floating button's rule outline as it sits over the app. [FloatingButtonService] shows it in the
  * button's window while [status] is anything but idle. */
+@SuppressLint("ViewConstructor") // built in code only, never inflated
 internal class RecordingBar(context: Context, cancel: () -> Unit, finish: () -> Unit) : LinearLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val ink = ColorStateList.valueOf(context.getColor(R.color.ink))
