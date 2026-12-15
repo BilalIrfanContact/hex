@@ -12,20 +12,19 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import ly.anoma.hex.R
-import ly.anoma.hex.keyboard.DotScopeView
 import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.roundToInt
 
-/** The bar the floating mic turns into while it dictates, as tall as the button: ✕ ([cancel]), the keyboard's live dot
- * waveform, and ✓ ([finish]), which shows a spinner while the text transcribes (✕ still cancels then). It mirrors the
- * keyboard's voice bar ([ly.anoma.hex.keyboard.VoiceBarView]): ✕ on a modifier key, ✓ on a plain key, in a sheet-coloured
- * well, here with the floating button's rule outline as it sits over the app. [FloatingButtonService] shows it in the
- * button's window while [status] is anything but idle. */
+/** The bar the floating mic turns into while it dictates, as tall as the button: ✕ ([cancel]), a flowing wave as tall
+ * as the voice ([WaveScopeView]), and ✓ ([finish]), which shows a spinner while the text transcribes (✕ still cancels
+ * then). It mirrors the keyboard's voice bar ([ly.anoma.hex.keyboard.VoiceBarView]): ✕ on a modifier key, ✓ on a plain
+ * key, in a sheet-coloured well, here with the floating button's rule outline as it sits over the app.
+ * [FloatingButtonService] shows it in the button's window while [status] is anything but idle. */
 @SuppressLint("ViewConstructor") // built in code only, never inflated
 internal class RecordingBar(context: Context, cancel: () -> Unit, finish: () -> Unit) : LinearLayout(context) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     private val ink = ColorStateList.valueOf(context.getColor(R.color.ink))
-    private val scope = DotScopeView(context)
+    private val scope = WaveScopeView(context)
     private val check = ImageView(context)
     private val spinner = ProgressBar(context, null, 0, android.R.style.Widget_Material_ProgressBar_Small)
     private val doneKey = key(R.color.key, R.string.keyboard_finish_dictation, finish).apply {
@@ -59,7 +58,8 @@ internal class RecordingBar(context: Context, cancel: () -> Unit, finish: () -> 
         status(SpeechPhase.Listening)
     }
 
-    /** The waveform while [phase] records, the spinner in ✓'s place while it transcribes. */
+    /** The wave follows the voice while [phase] records; while it transcribes it settles to a quiet flow and a
+     * spinner takes ✓'s place. */
     fun status(phase: SpeechPhase) {
         val transcribing = phase == SpeechPhase.Transcribing
         if (transcribing) scope.clear()
@@ -70,7 +70,7 @@ internal class RecordingBar(context: Context, cancel: () -> Unit, finish: () -> 
             if (transcribing) R.string.keyboard_transcribing else R.string.keyboard_finish_dictation)
     }
 
-    /** The microphone's latest level (rms, 0..1), scrolled into the waveform. */
+    /** The microphone's latest level (rms, 0..1), which sets the wave's height. */
     fun setLevel(value: Float) = scope.push(value)
 
     /** A round key with [fill] that calls [tap], named [label] for TalkBack. */
