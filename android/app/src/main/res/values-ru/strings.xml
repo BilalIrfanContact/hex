@@ -465,4 +465,6 @@
     <string name="quick_hint">Говорите, затем нажмите «Завершить диктовку»</string>
     <string name="quick_copied">Скопировано. Вставьте туда, где печатали.</string>
     <string name="quick_close">Закрыть</string>
+    <string name="floating_button">Плавающий микрофон Hex</string>
+    <string name="floating_button_description">Показывает кнопку микрофона над клавиатурой, пока вы печатаете в любом приложении. Hex смотрит только, в каком текстовом поле вы находитесь, чтобы разместить кнопку и вставить туда продиктованный текст, и ничего из этого не сохраняет.</string>
 </resources>

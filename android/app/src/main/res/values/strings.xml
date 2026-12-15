@@ -471,4 +471,7 @@
     <string name="quick_hint">Speak, then tap Finish dictation</string>
     <string name="quick_copied">Copied. Paste it where you were typing.</string>
     <string name="quick_close">Close</string>
+    <!-- The floating mic's accessibility service: its name and description in Android's Accessibility settings. -->
+    <string name="floating_button">Hex floating mic</string>
+    <string name="floating_button_description">Shows a mic button above your keyboard while you type in any app. Hex looks only at which text field you’re in, to place the button and to put your dictation there, and keeps none of it.</string>
 </resources>

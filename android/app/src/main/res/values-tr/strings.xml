@@ -442,4 +442,6 @@
     <string name="quick_hint">Konuşun, sonra Dikteyi bitir\'e dokunun</string>
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
+    <string name="floating_button">Hex yüzen mikrofon</string>
+    <string name="floating_button_description">Herhangi bir uygulamada yazarken klavyenin üstünde bir mikrofon düğmesi gösterir. Hex yalnızca hangi metin alanında olduğunuza bakar; düğmeyi yerleştirmek ve dikte ettiğiniz metni oraya koymak için. Bunların hiçbirini saklamaz.</string>
 </resources>
