@@ -97,5 +97,14 @@
             </intent-filter>
             <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
         </service>
+        <!-- Floating mic: a button over the keyboard while a text field is focused in any app. It runs only once the
+             person turns it on in Android's Accessibility settings. -->
+        <service android:name=".floating.FloatingButtonService" android:exported="true"
+            android:label="@string/floating_button" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/floating_button_service" />
+        </service>
     </application>
 </manifest>
