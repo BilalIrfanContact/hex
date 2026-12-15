@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
  * an editable text field is focused in any app and a keyboard is up, and removes it otherwise. The button is an
  * accessibility overlay (no "Display over other apps" permission) that never takes focus, so tapping or dragging it
  * leaves the field focused and the keyboard up. Dragging it and letting go docks it to the nearest edge of the screen
- * above the keyboard ([ButtonDock]). A tap only logs for now. */
+ * above the keyboard ([ButtonDock]). A tap types a stand-in word at the cursor until dictation lands. */
 class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val update = Runnable { place(keyboardTop()?.takeIf { focusedEditable() != null }) }
@@ -180,7 +180,15 @@ class FloatingButtonService : AccessibilityService() {
             addState(intArrayOf(), oval(R.color.key))
         }
         contentDescription = getString(R.string.home_dictate)
-        setOnClickListener { Log.i(TAG, "floating mic tapped") }
+        // "hello" stands in for dictated text until dictation lands in the next slice.
+        setOnClickListener {
+            val field = focusedEditable()
+            Log.i(TAG, when {
+                field == null -> "no field"
+                insertAtCursor(field, "hello") -> "inserted"
+                else -> "refused"
+            })
+        }
         setOnTouchListener(dragToDock())
     }
 
