@@ -1,6 +1,7 @@
 package ly.anoma.hex.floating
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** The floating mic button's size in dp, chosen in Settings › Labs › Floating mic. [FloatingButtonService] reads it
  * each time its window is made, so a new size shows the next time a text field is in front. */
@@ -17,8 +18,7 @@ object ButtonSize {
 internal var Context.floatingButtonSize: Int
     get() = getSharedPreferences(FLOATING_PREFS, Context.MODE_PRIVATE)
         .let { ButtonSize.of(if (it.contains(SIZE_KEY)) it.getInt(SIZE_KEY, ButtonSize.DEFAULT) else null) }
-    set(value) = getSharedPreferences(FLOATING_PREFS, Context.MODE_PRIVATE).edit()
-        .putInt(SIZE_KEY, ButtonSize.of(value)).apply()
+    set(value) = getSharedPreferences(FLOATING_PREFS, Context.MODE_PRIVATE).edit { putInt(SIZE_KEY, ButtonSize.of(value)) }
 
 internal const val FLOATING_PREFS = "floating"
 private const val SIZE_KEY = "button_size_dp"
