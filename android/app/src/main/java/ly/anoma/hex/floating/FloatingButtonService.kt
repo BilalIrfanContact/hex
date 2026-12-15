@@ -43,7 +43,7 @@ class FloatingButtonService : AccessibilityService() {
     /** Made on the first tap, so the service costs nothing until then. */
     private var dictation: FloatingDictation? = null
     private var phase = SpeechPhase.Idle
-    private val prefs by lazy { getSharedPreferences("floating", MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences(FLOATING_PREFS, MODE_PRIVATE) }
     /** Where the button rests, remembered across shows and restarts ([ButtonDock.saved], which also reads a top or
      * bottom dock saved by earlier builds). */
     private var dock: Dock
