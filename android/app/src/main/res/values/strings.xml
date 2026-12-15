@@ -474,4 +474,9 @@
     <!-- The floating mic's accessibility service: its name and description in Android's Accessibility settings. -->
     <string name="floating_button">Hex floating mic</string>
     <string name="floating_button_description">Shows a mic button above your keyboard while you type in any app. Hex looks only at which text field you’re in, to place the button and to put your dictation there, and keeps none of it.</string>
+    <!-- Settings › Labs › Floating mic size: the page, its Labs entry, the note under the slider and Reset. -->
+    <string name="floating_mic_size">Floating mic size</string>
+    <string name="floating_mic_size_detail">How big the floating mic’s button is in other apps</string>
+    <string name="floating_mic_size_note">The floating mic takes its new size the next time you type in an app.</string>
+    <string name="floating_mic_size_reset">Reset</string>
 </resources>
