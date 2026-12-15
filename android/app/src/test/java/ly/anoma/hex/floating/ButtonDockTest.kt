@@ -23,40 +23,49 @@ class ButtonDockTest {
         assertEquals(cramped.minY, cramped.maxY)
     }
 
-    @Test fun positionPlacesTheButtonAlongItsEdge() {
+    @Test fun positionPlacesTheButtonDownItsSide() {
         assertEquals(890 to 110, ButtonDock.position(bounds, Dock(Edge.RIGHT, 0f)))
         assertEquals(10 to 600, ButtonDock.position(bounds, Dock(Edge.LEFT, 0.5f)))
-        assertEquals(450 to 110, ButtonDock.position(bounds, Dock(Edge.TOP, 0.5f)))
-        assertEquals(890 to 1090, ButtonDock.position(bounds, Dock(Edge.BOTTOM, 1f)))
+        assertEquals(890 to 1090, ButtonDock.position(bounds, Dock(Edge.RIGHT, 1f)))
     }
 
-    @Test fun snapPicksTheNearestEdge() {
+    @Test fun snapPicksTheNearerSideAndKeepsTheHeight() {
         assertEquals(Dock(Edge.RIGHT, 0.5f), ButtonDock.snap(bounds, 800, 600))
         assertEquals(Dock(Edge.LEFT, 0.5f), ButtonDock.snap(bounds, 100, 600))
-        assertEquals(Dock(Edge.TOP, 0.5f), ButtonDock.snap(bounds, 450, 150))
-        assertEquals(Dock(Edge.BOTTOM, 0.5f), ButtonDock.snap(bounds, 450, 1050))
+        // Dropped mid-screen at the top or just above the keyboard: still a side, at that height.
+        assertEquals(Dock(Edge.LEFT, 0f), ButtonDock.snap(bounds, 400, 150 - 40))
+        assertEquals(Dock(Edge.RIGHT, 1f), ButtonDock.snap(bounds, 500, 1090))
     }
 
-    @Test fun snapNearACornerDocksInThatCorner() {
-        val dock = ButtonDock.snap(bounds, 2000, -50)
-        assertEquals(890 to 110, ButtonDock.position(bounds, dock))
+    @Test fun snapKeepsTheButtonAboveTheKeyboard() {
+        assertEquals(Dock(Edge.RIGHT, 1f), ButtonDock.snap(bounds, 700, 1500))
+        assertEquals(Dock(Edge.LEFT, 0f), ButtonDock.snap(bounds, 0, -50))
     }
 
-    @Test fun theBarGrowsAwayFromItsEdge() {
+    @Test fun theBarGrowsInwardsFromItsSide() {
         assertEquals(590 to 600, ButtonDock.expanded(bounds, Dock(Edge.RIGHT, 0.5f), size = 100, width = 400))
         assertEquals(10 to 600, ButtonDock.expanded(bounds, Dock(Edge.LEFT, 0.5f), size = 100, width = 400))
-        assertEquals(502 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0.9f), size = 100, width = 400))
-        assertEquals(362 to 1090, ButtonDock.expanded(bounds, Dock(Edge.BOTTOM, 0.4f), size = 100, width = 400))
     }
 
     @Test fun theBarStaysOnScreen() {
-        assertEquals(190 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0.45f), size = 100, width = 800))
-        assertEquals(10 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0f), size = 100, width = 2000))
+        assertEquals(10 to 110, ButtonDock.expanded(bounds, Dock(Edge.RIGHT, 0f), size = 100, width = 2000))
     }
 
     @Test fun aDockSurvivesAKeyboardHeightChange() {
         val dock = ButtonDock.snap(bounds, 890, 600)
         val taller = ButtonDock.bounds(1000, 2000, 0, 100, 0, 50, keyboardTop = 1000, size = 100, margin = 10)
         assertEquals(890 to 500, ButtonDock.position(taller, dock))
+    }
+
+    @Test fun savedDocksLoad() {
+        assertEquals(Dock(Edge.LEFT, 0.7f), ButtonDock.saved("LEFT", 0.7f))
+        assertEquals(Dock(Edge.RIGHT, 0.2f), ButtonDock.saved("RIGHT", 0.2f))
+        assertEquals(ButtonDock.DEFAULT, ButtonDock.saved(null, 0.9f))
+        assertEquals(ButtonDock.DEFAULT, ButtonDock.saved("MIDDLE", 0.9f))
+    }
+
+    @Test fun anOldTopOrBottomDockGoesToItsNearerSide() {
+        assertEquals(Dock(Edge.LEFT, 0f), ButtonDock.saved("TOP", 0.2f))
+        assertEquals(Dock(Edge.RIGHT, 1f), ButtonDock.saved("BOTTOM", 0.8f))
     }
 }

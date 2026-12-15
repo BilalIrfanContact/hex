@@ -2,11 +2,11 @@ package ly.anoma.hex.floating
 
 import kotlin.math.roundToInt
 
-/** A screen edge the floating mic rests against. */
-enum class Edge { LEFT, TOP, RIGHT, BOTTOM }
+/** The side of the screen the floating mic rests against. */
+enum class Edge { LEFT, RIGHT }
 
-/** Where the floating mic rests: against [edge], at [fraction] (0..1) of the way along it, left to right or top to
- * bottom. Kept as a fraction rather than pixels so it survives rotation and keyboards of any height. */
+/** Where the floating mic rests: against [edge], [fraction] (0..1) of the way down the usable height. Kept as a fraction
+ * rather than pixels so it survives rotation and keyboards of any height. */
 data class Dock(val edge: Edge, val fraction: Float)
 
 /** The range the button's top-left corner may take, in screen pixels: [minX]..[maxX] and [minY]..[maxY]. */
@@ -14,8 +14,12 @@ data class Bounds(val minX: Int, val minY: Int, val maxX: Int, val maxY: Int)
 
 /** The floating mic's position maths, free of Android types so it can be unit-tested. [FloatingButtonService] gets
  * [bounds] for the current screen and keyboard, places the button with [position] (its recording bar with
- * [expanded]), and on a drop [snap]s it to the nearest edge. */
+ * [expanded]), and on a drop [snap]s it to the nearer side at the height it was dropped. It only ever docks left or
+ * right: docked to the top or bottom (just above the keyboard) it looked glued to the keyboard. */
 object ButtonDock {
+    /** Where it rests on first run: a third of the way down the right side, clear of chat apps' compose row. */
+    val DEFAULT = Dock(Edge.RIGHT, 1 / 3f)
+
     /** Where the button's top-left may go on a [width]×[height] screen: inside the system bars and cutout insets, above
      * [keyboardTop] (the effective bottom edge while the keyboard is up), and [margin] clear of all of them. */
     fun bounds(width: Int, height: Int, insetLeft: Int, insetTop: Int, insetRight: Int, insetBottom: Int,
@@ -29,41 +33,35 @@ object ButtonDock {
 
     /** The button's top-left in screen pixels for [dock] within [bounds]. */
     fun position(bounds: Bounds, dock: Dock): Pair<Int, Int> {
-        val f = dock.fraction.coerceIn(0f, 1f)
-        fun along(min: Int, max: Int) = min + ((max - min) * f).roundToInt()
-        return when (dock.edge) {
-            Edge.LEFT -> bounds.minX to along(bounds.minY, bounds.maxY)
-            Edge.RIGHT -> bounds.maxX to along(bounds.minY, bounds.maxY)
-            Edge.TOP -> along(bounds.minX, bounds.maxX) to bounds.minY
-            Edge.BOTTOM -> along(bounds.minX, bounds.maxX) to bounds.maxY
-        }
+        val y = bounds.minY + ((bounds.maxY - bounds.minY) * dock.fraction.coerceIn(0f, 1f)).roundToInt()
+        return (if (dock.edge == Edge.LEFT) bounds.minX else bounds.maxX) to y
     }
 
     /** The top-left of the [width]-wide recording bar the [size] button at [dock] opens into (as tall as the button):
-     * it grows away from a side edge, and from the top or bottom edge towards the middle, staying within [bounds]. The
-     * dock itself doesn't change, so the button comes back where it was. */
+     * it grows inwards from its side, staying within [bounds]. The dock itself doesn't change, so the button comes back
+     * where it was. */
     fun expanded(bounds: Bounds, dock: Dock, size: Int, width: Int): Pair<Int, Int> {
         val (x, y) = position(bounds, dock)
-        val leftwards = when (dock.edge) {
-            Edge.RIGHT -> true
-            Edge.LEFT -> false
-            Edge.TOP, Edge.BOTTOM -> dock.fraction > 0.5f
-        }
-        val from = if (leftwards) x + size - width else x
+        val from = if (dock.edge == Edge.RIGHT) x + size - width else x
         return from.coerceIn(bounds.minX, maxOf(bounds.minX, bounds.maxX + size - width)) to y
     }
 
-    /** The dock for a button dropped with its top-left at ([x], [y]): the nearest edge of [bounds], at the drop's place
-     * along it. A drop near a corner docks in that corner. */
+    /** The dock for a button dropped with its top-left at ([x], [y]): the side its centre is nearer, at the drop's
+     * height kept inside [bounds]. */
     fun snap(bounds: Bounds, x: Int, y: Int): Dock {
-        val cx = x.coerceIn(bounds.minX, bounds.maxX)
-        val cy = y.coerceIn(bounds.minY, bounds.maxY)
-        fun fraction(value: Int, min: Int, max: Int) = if (max == min) 0f else (value - min).toFloat() / (max - min)
-        val distances = listOf(Edge.LEFT to cx - bounds.minX, Edge.RIGHT to bounds.maxX - cx,
-            Edge.TOP to cy - bounds.minY, Edge.BOTTOM to bounds.maxY - cy)
-        return when (val edge = distances.minBy { it.second }.first) {
-            Edge.LEFT, Edge.RIGHT -> Dock(edge, fraction(cy, bounds.minY, bounds.maxY))
-            Edge.TOP, Edge.BOTTOM -> Dock(edge, fraction(cx, bounds.minX, bounds.maxX))
-        }
+        val edge = if (x * 2 < bounds.minX + bounds.maxX) Edge.LEFT else Edge.RIGHT
+        val span = bounds.maxY - bounds.minY
+        return Dock(edge, if (span == 0) 0f else (y.coerceIn(bounds.minY, bounds.maxY) - bounds.minY).toFloat() / span)
+    }
+
+    /** The dock saved as [edge]'s name and [fraction]. A top or bottom dock from before docks were left or right only
+     * goes to the side it was nearer ([fraction] ran left to right there), at the top or the bottom; nothing saved, or
+     * anything unreadable, is [DEFAULT]. */
+    fun saved(edge: String?, fraction: Float): Dock = when (edge) {
+        "LEFT" -> Dock(Edge.LEFT, fraction)
+        "RIGHT" -> Dock(Edge.RIGHT, fraction)
+        "TOP" -> Dock(if (fraction < 0.5f) Edge.LEFT else Edge.RIGHT, 0f)
+        "BOTTOM" -> Dock(if (fraction < 0.5f) Edge.LEFT else Edge.RIGHT, 1f)
+        else -> DEFAULT
     }
 }
