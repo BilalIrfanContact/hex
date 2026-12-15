@@ -13,8 +13,8 @@ data class Dock(val edge: Edge, val fraction: Float)
 data class Bounds(val minX: Int, val minY: Int, val maxX: Int, val maxY: Int)
 
 /** The floating mic's position maths, free of Android types so it can be unit-tested. [FloatingButtonService] gets
- * [bounds] for the current screen and keyboard, places the button with [position], and on a drop [snap]s it to the
- * nearest edge. */
+ * [bounds] for the current screen and keyboard, places the button with [position] (its recording bar with
+ * [expanded]), and on a drop [snap]s it to the nearest edge. */
 object ButtonDock {
     /** Where the button's top-left may go on a [width]×[height] screen: inside the system bars and cutout insets, above
      * [keyboardTop] (the effective bottom edge while the keyboard is up), and [margin] clear of all of them. */
@@ -37,6 +37,20 @@ object ButtonDock {
             Edge.TOP -> along(bounds.minX, bounds.maxX) to bounds.minY
             Edge.BOTTOM -> along(bounds.minX, bounds.maxX) to bounds.maxY
         }
+    }
+
+    /** The top-left of the [width]-wide recording bar the [size] button at [dock] opens into (as tall as the button):
+     * it grows away from a side edge, and from the top or bottom edge towards the middle, staying within [bounds]. The
+     * dock itself doesn't change, so the button comes back where it was. */
+    fun expanded(bounds: Bounds, dock: Dock, size: Int, width: Int): Pair<Int, Int> {
+        val (x, y) = position(bounds, dock)
+        val leftwards = when (dock.edge) {
+            Edge.RIGHT -> true
+            Edge.LEFT -> false
+            Edge.TOP, Edge.BOTTOM -> dock.fraction > 0.5f
+        }
+        val from = if (leftwards) x + size - width else x
+        return from.coerceIn(bounds.minX, maxOf(bounds.minX, bounds.maxX + size - width)) to y
     }
 
     /** The dock for a button dropped with its top-left at ([x], [y]): the nearest edge of [bounds], at the drop's place

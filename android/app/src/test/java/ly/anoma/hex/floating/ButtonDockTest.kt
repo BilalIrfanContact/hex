@@ -42,6 +42,18 @@ class ButtonDockTest {
         assertEquals(890 to 110, ButtonDock.position(bounds, dock))
     }
 
+    @Test fun theBarGrowsAwayFromItsEdge() {
+        assertEquals(590 to 600, ButtonDock.expanded(bounds, Dock(Edge.RIGHT, 0.5f), size = 100, width = 400))
+        assertEquals(10 to 600, ButtonDock.expanded(bounds, Dock(Edge.LEFT, 0.5f), size = 100, width = 400))
+        assertEquals(502 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0.9f), size = 100, width = 400))
+        assertEquals(362 to 1090, ButtonDock.expanded(bounds, Dock(Edge.BOTTOM, 0.4f), size = 100, width = 400))
+    }
+
+    @Test fun theBarStaysOnScreen() {
+        assertEquals(190 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0.45f), size = 100, width = 800))
+        assertEquals(10 to 110, ButtonDock.expanded(bounds, Dock(Edge.TOP, 0f), size = 100, width = 2000))
+    }
+
     @Test fun aDockSurvivesAKeyboardHeightChange() {
         val dock = ButtonDock.snap(bounds, 890, 600)
         val taller = ButtonDock.bounds(1000, 2000, 0, 100, 0, 50, keyboardTop = 1000, size = 100, margin = 10)
