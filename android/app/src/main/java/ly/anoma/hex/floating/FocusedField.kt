@@ -2,19 +2,12 @@ package ly.anoma.hex.floating
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.PersistableBundle
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
-import ly.anoma.hex.R
-import ly.anoma.hex.keyboard.ClipboardRules
+import ly.anoma.hex.keyboard.FieldTyping
 
 /** The editable text field that has input focus in the app in front, or null. [FloatingButtonService] shows its
  * button only while there is one, and dictation inserts into it ([insertAtCursor]).
@@ -43,24 +36,28 @@ internal fun AccessibilityService.startedInput(): InputMethod? = inputMethod?.ta
 
 /** Puts [words] into editable [node] at its cursor (replacing a selection) with [dictationText]'s spacing and case in
  * [language] (a dictation language code), the caret ending after them. Returns false, changing nothing, for a password
- * field or when the app takes neither a paste nor ACTION_SET_TEXT (some browser and banking fields).
+ * field or when the field takes neither way in below.
  *
- * It pastes, so the editor makes the change itself, as a keyboard's commit does: setting the whole text from here
- * leaves the editor and the keyboard out of step (Google Keep with Gboard: Enter only moved the caret afterwards).
- * Only a field that refuses the paste gets ACTION_SET_TEXT and ACTION_SET_SELECTION instead.
+ * From Android 13 it commits the text through the field's input connection ([startedInput]), as a keyboard's commit
+ * does, with the spacing worked out from the editor's own text around the cursor (no placeholder to mistake). Setting
+ * the whole text from here instead leaves the editor and the keyboard out of step (Google Keep with Gboard: Enter only
+ * moved the caret afterwards), so ACTION_SET_TEXT and ACTION_SET_SELECTION are only the fallback: below Android 13,
+ * before the field's input has started, or when the editor gives no text around the cursor.
  *
- * A field showing its placeholder counts as empty: some apps (WhatsApp) report the hint as the text without
- * isShowingHintText, so text equal to the hint is a placeholder too, and its selection is ignored. */
-internal fun Context.insertAtCursor(node: AccessibilityNodeInfo, words: String, language: String? = null): Boolean {
+ * For that fallback a field showing its placeholder counts as empty: some apps (WhatsApp) report the hint as the text
+ * without isShowingHintText, so text equal to the hint is a placeholder too, and its selection is ignored. */
+internal fun AccessibilityService.insertAtCursor(node: AccessibilityNodeInfo, words: String, language: String? = null): Boolean {
     if (node.isPassword) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        commit(words, language)?.let { committed ->
+            if (committed) Log.i(TAG, "inserted by input connection")
+            return committed
+        }
+    }
     val current = node.text?.toString().orEmpty()
     val placeholder = node.isShowingHintText || (current.isNotEmpty() && current == node.hintText?.toString())
-    val (text, start, end) = if (placeholder) Triple("", 0, 0)
-        else Triple(current, node.textSelectionStart, node.textSelectionEnd)
-    val added = dictationText(text, start, end, words, language)
-    if (added.isEmpty()) return true
-    if (paste(node, added)) { Log.i(TAG, "inserted by paste"); return true }
-    val edit = dictationEdit(text, start, end, words, language)
+    val edit = if (placeholder) dictationEdit("", 0, 0, words, language)
+        else dictationEdit(current, node.textSelectionStart, node.textSelectionEnd, words, language)
     val set = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, edit.text) }
     if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, set)) return false
     val caret = Bundle().apply {
@@ -72,24 +69,23 @@ internal fun Context.insertAtCursor(node: AccessibilityNodeInfo, words: String, 
     return true
 }
 
-/** Pastes [text] into [node] through the clipboard, marked sensitive (Android 13+ shows no preview of it) and as Hex's
- * own (Clipboard history never keeps it). The clip before it comes back [RESTORE_MS] later, but only when Hex can read
- * it: Android lets only the focused app and the default keyboard read the clipboard, so while Hex isn't the keyboard
- * the read gives null and the dictation stays on the clipboard, to paste again by hand. */
-private fun Context.paste(node: AccessibilityNodeInfo, text: String): Boolean {
-    val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
-    val previous = runCatching { clipboard.primaryClip }.getOrNull()
-    clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text).apply {
-        description.extras = PersistableBundle().apply {
-            putBoolean(ClipboardRules.OWN, true) // as hexClip marks Hex's own copies
-            putBoolean(ClipboardRules.SENSITIVE, true)
-        }
-    })
-    // The app pastes before performAction returns; the delay is margin for one that reads the clip a moment later.
-    val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-    if (previous != null) Handler(Looper.getMainLooper()).postDelayed({ clipboard.setPrimaryClip(previous) }, RESTORE_MS)
-    return pasted
+/** Commits [words] at the cursor through the started input: true once committed, false for a password field, null when
+ * there is no usable connection (none started yet, a key-events-only field, or no text around the cursor). commitText
+ * reports nothing back, so an editor that answered for its text is taken to have taken the commit. Spacing and case
+ * need only the characters next to the selection and the sentence before it, so [AROUND] each side is enough. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun AccessibilityService.commit(words: String, language: String?): Boolean? {
+    val input = startedInput() ?: return null
+    val editor = input.currentInputEditorInfo ?: return null
+    val field = FieldTyping.of(editor.inputType, editor.imeOptions)
+    if (field.secure) return false
+    if (field.keyEvents) return null
+    val connection = input.currentInputConnection ?: return null
+    val around = connection.getSurroundingText(AROUND, AROUND, 0) ?: return null
+    val added = dictationText(around.text.toString(), around.selectionStart, around.selectionEnd, words, language)
+    if (added.isNotEmpty()) connection.commitText(added, 1, null)
+    return true
 }
 
 private const val TAG = "HexFloating"
-private const val RESTORE_MS = 300L
+private const val AROUND = 64

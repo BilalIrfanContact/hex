@@ -10,7 +10,8 @@ data class FieldEdit(val text: String, val caret: Int)
  * keyboard puts a dictation in: a space on either side only where one is missing ([insertion]), and a first word
  * Whisper capitalised mid-sentence lowercased ([SpokenText.continuing]). Empty when there is nothing to insert.
  * An unknown selection (-1) is a caret at the end; a reversed one is put in order and both ends are clamped to [text].
- * A field showing its placeholder should be passed as empty text. [insertAtCursor] pastes this. */
+ * A field showing its placeholder should be passed as empty text. [insertAtCursor] commits this through the field's
+ * input connection. */
 fun dictationText(text: String, start: Int, end: Int, words: String, language: String? = null): String {
     val (from, to) = selection(text, start, end)
     val before = text.substring(0, from)
@@ -18,7 +19,7 @@ fun dictationText(text: String, start: Int, end: Int, words: String, language: S
 }
 
 /** The field after [dictationText] replaces its selection, with the caret after the inserted text. [insertAtCursor]
- * sets this when the field refuses a paste. */
+ * sets this when the field has no input connection to commit through. */
 fun dictationEdit(text: String, start: Int, end: Int, words: String, language: String? = null): FieldEdit {
     val (from, to) = selection(text, start, end)
     val spaced = dictationText(text, start, end, words, language)
