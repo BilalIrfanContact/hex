@@ -45,5 +45,12 @@ class FieldEditTest {
         assertEquals(FieldEdit("Hi there", 8), dictationEdit("Hi", 7, 9, "there"))
     }
 
+    @Test fun theTextToPasteCarriesOnlyTheSpacesTheCursorNeeds() {
+        assertEquals("best ", dictationText("He is my friend", 9, 9, "best"))
+        assertEquals(" best", dictationText("He is my friend", 8, 8, "best"))
+        assertEquals("best ", dictationText("He is my good friend", 14, 9, "best"))
+        assertEquals("", dictationText("Hi", 2, 2, "  "))
+    }
+
     @Test fun nothingToInsertLeavesTheField() = assertEquals(FieldEdit("Hi", 2), dictationEdit("Hi", 2, 2, "  "))
 }
