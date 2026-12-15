@@ -36,7 +36,13 @@ class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val update = Runnable { place(keyboardTop()?.takeIf { focusedEditable() != null }) }
     private var button: View? = null
-    private var dock = Dock(Edge.RIGHT, 1f)
+    private val prefs by lazy { getSharedPreferences("floating", MODE_PRIVATE) }
+    /** Where the button rests, remembered across shows and restarts. By default a third of the way down the right
+     * edge, clear of chat apps' compose row and send button. */
+    private var dock: Dock
+        get() = Dock(Edge.entries.firstOrNull { it.name == prefs.getString(EDGE, null) } ?: Edge.RIGHT,
+            prefs.getFloat(FRACTION, 1 / 3f))
+        set(value) = prefs.edit().putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction).apply()
     /** Where the button may go for the latest screen and keyboard; a drop snaps within it. */
     private var area = Bounds(0, 0, 0, 0)
     /** True from a drag's first move until its snap settles, so window changes don't yank the button meanwhile. */
@@ -190,5 +196,7 @@ class FloatingButtonService : AccessibilityService() {
         const val SIZE_DP = 44
         const val MARGIN_DP = 12
         const val SNAP_MS = 150L
+        const val EDGE = "dock_edge"
+        const val FRACTION = "dock_fraction"
     }
 }
