@@ -1,7 +1,7 @@
 package ly.anoma.hex.floating
 
 import android.Manifest
-import android.content.Context
+import android.accessibilityservice.AccessibilityService
 import android.content.pm.PackageManager
 import android.util.Log
 import android.widget.Toast
@@ -16,15 +16,15 @@ import ly.anoma.hex.speech.SpeechPreferences
 
 /** The floating mic's dictation, with the keyboard's [MicCapture] and its options: the same language, style, model,
  * notes and 1-minute stop. [FloatingButtonService] calls [start] on a tap and [finish]/[cancel] from the bar's ✓/✕, all
- * on the main thread; [changed] gets each phase and [level] the microphone's level while it records. MicCapture's notes
- * (no speech heard, stopped at 1 minute, failures) show as a short toast. */
-internal class FloatingDictation(private val context: Context, private val changed: (SpeechPhase) -> Unit,
+ * on the main thread; [changed] gets each phase and [level] the microphone's level while it records. The text goes in
+ * at the cursor of whichever field is focused when it is ready ([insertAtCursor]). MicCapture's notes (no speech heard,
+ * stopped at 1 minute, failures) and a text that couldn't go in show as a short toast. */
+internal class FloatingDictation(private val context: AccessibilityService, private val changed: (SpeechPhase) -> Unit,
                                  level: (Float) -> Unit) {
     private val speech = SpeechPreferences(context)
     private val capture = MicCapture(context.applicationContext, LocalSpeech(context.applicationContext),
         DictationPlace.Floating, update = { phase, note -> context.speechNote(note)?.let(::say); changed(phase) },
         meter = level, insert = { text, _, options, _ -> insert(text, options) })
-    val phase get() = capture.phase
 
     /** Starts recording, or says why it can't (the microphone not allowed in Hex yet). */
     fun start() {
@@ -44,8 +44,13 @@ internal class FloatingDictation(private val context: Context, private val chang
 
     fun close() = capture.close()
 
+    /** The text goes in as the keyboard's would, in the language it was written in. With no field, or one that refuses
+     * it (some browser and banking fields), it is lost for now and the toast says dictation can't go there. */
     private fun insert(text: String, options: SpeechOptions) {
-        Log.i(TAG, "transcribed ${text.length} characters in ${options.spoken.code}")
+        val field = context.focusedEditable()
+        val inserted = field != null && insertAtCursor(field, text, if (options.translate) "en" else options.spoken.code)
+        Log.i(TAG, if (field == null) "no field" else if (inserted) "inserted" else "refused")
+        if (!inserted) say(context.getString(R.string.voice_only_unavailable))
     }
 
     private fun say(note: String) = Toast.makeText(context, note, Toast.LENGTH_SHORT).show()
