@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
+import androidx.core.content.edit
 import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -40,6 +41,8 @@ class FloatingButtonService : AccessibilityService() {
     private var button: FrameLayout? = null
     private var mic: View? = null
     private var bar: RecordingBar? = null
+    /** The button's size in pixels ([floatingButtonSize]), read each time the window is made. */
+    private var size = 0
     /** Made on the first tap, so the service costs nothing until then. */
     private var dictation: FloatingDictation? = null
     private var phase = SpeechPhase.Idle
@@ -48,7 +51,7 @@ class FloatingButtonService : AccessibilityService() {
      * bottom dock saved by earlier builds). */
     private var dock: Dock
         get() = ButtonDock.saved(prefs.getString(EDGE, null), prefs.getFloat(FRACTION, ButtonDock.DEFAULT.fraction))
-        set(value) = prefs.edit().putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction).apply()
+        set(value) = prefs.edit { putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction) }
     /** Where the button may go for the latest screen and keyboard; a drop snaps within it. */
     private var area = Bounds(0, 0, 0, 0)
     /** True from a drag's first move until its snap settles, so window changes don't yank the button meanwhile. */
@@ -93,15 +96,16 @@ class FloatingButtonService : AccessibilityService() {
             dragging = false // a drag cut short by the keyboard closing may never see its release
             return
         }
+        if (shown == null) size = dp(floatingButtonSize)
         val metrics = windowManager.maximumWindowMetrics
         val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         area = ButtonDock.bounds(metrics.bounds.width(), metrics.bounds.height(), insets.left, insets.top, insets.right,
-            insets.bottom, keyboardTop, dp(SIZE_DP), dp(MARGIN_DP))
+            insets.bottom, keyboardTop, size, dp(MARGIN_DP))
         if (dragging) return
         val busy = phase != SpeechPhase.Idle
-        val width = dp(if (busy) BAR_DP else SIZE_DP)
-        val (x, y) = if (busy) ButtonDock.expanded(area, dock, dp(SIZE_DP), width) else ButtonDock.position(area, dock)
+        val width = if (busy) dp(BAR_DP) * size / dp(ButtonSize.DEFAULT) else size
+        val (x, y) = if (busy) ButtonDock.expanded(area, dock, size, width) else ButtonDock.position(area, dock)
         if (shown != null) {
             mic?.visibility = if (busy) View.GONE else View.VISIBLE
             bar?.visibility = if (busy) View.VISIBLE else View.GONE
@@ -109,7 +113,7 @@ class FloatingButtonService : AccessibilityService() {
             shown.keepScreenOn = busy
             return move(shown, x, y, width)
         }
-        val params = WindowManager.LayoutParams(width, dp(SIZE_DP),
+        val params = WindowManager.LayoutParams(width, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
@@ -123,8 +127,12 @@ class FloatingButtonService : AccessibilityService() {
         }
         val window = FrameLayout(this)
         mic = dictateButton().also { window.addView(it) }
-        bar = RecordingBar(this, cancel = { dictation?.cancel() }, finish = { dictation?.finish() })
-            .also { window.addView(it); it.status(phase) }
+        // The bar keeps its design (BAR_DP by the default button size) and is scaled to the button, icons and all.
+        bar = RecordingBar(this, cancel = { dictation?.cancel() }, finish = { dictation?.finish() }).also {
+            it.scaleX = size.toFloat() / dp(ButtonSize.DEFAULT); it.scaleY = it.scaleX
+            window.addView(it, FrameLayout.LayoutParams(dp(BAR_DP), dp(ButtonSize.DEFAULT), Gravity.CENTER))
+            it.status(phase)
+        }
         button = window
         windowManager.addView(window, params)
         place(keyboardTop) // shows the mic or the bar
@@ -203,7 +211,7 @@ class FloatingButtonService : AccessibilityService() {
     }
 
     /** [micButton] that dictates on a tap and docks elsewhere when dragged. */
-    private fun dictateButton() = micButton(this).apply {
+    private fun dictateButton() = micButton(this, size).apply {
         setOnClickListener {
             (dictation ?: FloatingDictation(this@FloatingButtonService, ::dictating) { bar?.setLevel(it) }
                 .also { dictation = it }).start()
@@ -213,8 +221,7 @@ class FloatingButtonService : AccessibilityService() {
 
     private companion object {
         const val SETTLE_MS = 100L
-        const val SIZE_DP = 44
-        /** The recording bar's width: ✕, a waveform and ✓. */
+        /** The recording bar's width beside a button of the default size: ✕, a waveform and ✓. */
         const val BAR_DP = 172
         const val MARGIN_DP = 12
         const val SNAP_MS = 150L

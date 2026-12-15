@@ -57,6 +57,15 @@ class ButtonDockTest {
         assertEquals(890 to 500, ButtonDock.position(taller, dock))
     }
 
+    @Test fun aLargerButtonDocksAndOpensWithinTheSameArea() {
+        val large = ButtonDock.bounds(1000, 2000, 0, 100, 0, 50, keyboardTop = 1200, size = 160, margin = 10)
+        assertEquals(Bounds(10, 110, 830, 1030), large)
+        assertEquals(830 to 570, ButtonDock.position(large, Dock(Edge.RIGHT, 0.5f)))
+        assertEquals(Dock(Edge.RIGHT, 0.5f), ButtonDock.snap(large, 600, 570))
+        // A bar scaled with the button still ends at the button's outer edge.
+        assertEquals(365 to 570, ButtonDock.expanded(large, Dock(Edge.RIGHT, 0.5f), size = 160, width = 625))
+    }
+
     @Test fun savedDocksLoad() {
         assertEquals(Dock(Edge.LEFT, 0.7f), ButtonDock.saved("LEFT", 0.7f))
         assertEquals(Dock(Edge.RIGHT, 0.2f), ButtonDock.saved("RIGHT", 0.2f))

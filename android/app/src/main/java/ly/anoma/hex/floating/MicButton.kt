@@ -9,8 +9,9 @@ import kotlin.math.roundToInt
 
 /** The floating mic's button: Hex's app icon in a circle, the white hexagon mark ([R.drawable.hex_mark]) on the
  * launcher icon's near-black ([R.color.launcher_background]), the same in light and dark mode. The rule outline keeps
- * its edge visible over a dark app. [FloatingButtonService] adds what a tap and a drag do. */
-internal fun micButton(context: Context) = ImageView(context).apply {
+ * its edge visible over a dark app; it is [size] pixels across. [FloatingButtonService] adds what a tap and a drag do,
+ * and Settings › Labs › Floating mic previews it. */
+internal fun micButton(context: Context, size: Int) = ImageView(context).apply {
     fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
     fun oval(alpha: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
@@ -19,14 +20,18 @@ internal fun micButton(context: Context) = ImageView(context).apply {
         this.alpha = alpha
     }
     setImageResource(R.drawable.hex_mark)
-    // About the launcher icon's 26% inset around the mark.
-    val pad = dp(11)
-    setPadding(pad, pad, pad, pad)
+    fitMark(size)
     background = StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), oval(PRESSED_ALPHA))
         addState(intArrayOf(), oval(255))
     }
     contentDescription = context.getString(R.string.home_dictate)
+}
+
+/** Pads the mark in a [size]-pixel button by a quarter of it, about the launcher icon's 26% inset. */
+internal fun ImageView.fitMark(size: Int) {
+    val pad = size / 4
+    setPadding(pad, pad, pad, pad)
 }
 
 /** A pressed button lets a little of the app through, as no light-and-dark pressed colour suits the dark circle. */
