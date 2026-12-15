@@ -1,7 +1,12 @@
 package ly.anoma.hex.floating
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -10,22 +15,32 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import ly.anoma.hex.R
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Hex's floating mic: an accessibility service that draws a small round mic button just above the on-screen
- * keyboard, at the end side, whenever an editable text field is focused in any app and a keyboard is up, and removes
- * it otherwise. The button is an accessibility overlay (no "Display over other apps" permission) that never takes
- * focus, so tapping it leaves the field focused and the keyboard up. A tap only logs for now. */
+/** Hex's floating mic: an accessibility service that draws a small round mic button docked to a screen edge whenever
+ * an editable text field is focused in any app and a keyboard is up, and removes it otherwise. The button is an
+ * accessibility overlay (no "Display over other apps" permission) that never takes focus, so tapping or dragging it
+ * leaves the field focused and the keyboard up. Dragging it and letting go docks it to the nearest edge of the screen
+ * above the keyboard ([ButtonDock]). A tap only logs for now. */
 class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val update = Runnable { place(keyboardTop()?.takeIf { focusedEditable() != null }) }
     private var button: View? = null
+    private var dock = Dock(Edge.RIGHT, 1f)
+    /** Where the button may go for the latest screen and keyboard; a drop snaps within it. */
+    private var area = Bounds(0, 0, 0, 0)
+    /** True from a drag's first move until its snap settles, so window changes don't yank the button meanwhile. */
+    private var dragging = false
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -37,6 +52,12 @@ class FloatingButtonService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        main.removeCallbacks(update)
+        main.postDelayed(update, SETTLE_MS)
+    }
+
     override fun onDestroy() {
         main.removeCallbacks(update)
         place(null)
@@ -47,32 +68,99 @@ class FloatingButtonService : AccessibilityService() {
     private fun keyboardTop(): Int? = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { Rect().also(it::getBoundsInScreen).top }
 
-    /** Shows the button with its bottom just above [keyboardTop], or removes it when that is null. */
+    /** Shows the button at its [dock] for a keyboard whose top is at [keyboardTop], or removes it when that is null. */
+    @SuppressLint("RtlHardcoded") // x counts from the screen's left in every locale, as the keyboard's bounds do
     private fun place(keyboardTop: Int?) {
         val shown = button
         if (keyboardTop == null) {
             if (shown != null) windowManager.removeView(shown)
             button = null
+            dragging = false // a drag cut short by the keyboard closing may never see its release
             return
         }
-        val size = dp(SIZE_DP)
-        val y = keyboardTop - size - dp(MARGIN_DP)
-        if (shown != null) {
-            val params = shown.layoutParams as WindowManager.LayoutParams
-            if (params.y != y) windowManager.updateViewLayout(shown, params.apply { this.y = y })
-            return
-        }
-        val params = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        val metrics = windowManager.maximumWindowMetrics
+        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        area = ButtonDock.bounds(metrics.bounds.width(), metrics.bounds.height(), insets.left, insets.top, insets.right,
+            insets.bottom, keyboardTop, dp(SIZE_DP), dp(MARGIN_DP))
+        if (dragging) return
+        val (x, y) = ButtonDock.position(area, dock)
+        if (shown != null) return move(shown, x, y)
+        val params = WindowManager.LayoutParams(dp(SIZE_DP), dp(SIZE_DP),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
-            // Screen coordinates, as the keyboard's bounds are: no inset for the status bar or a cutout.
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(MARGIN_DP)
+            // Screen coordinates from the top-left, as the keyboard's bounds and the insets are: the window itself
+            // is not inset for the status bar or a cutout.
+            gravity = Gravity.TOP or Gravity.LEFT
+            this.x = x
             this.y = y
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
         }
         button = micButton().also { windowManager.addView(it, params) }
+    }
+
+    /** Moves the button's window so its top-left is at ([x], [y]) in screen pixels, if it is still shown. */
+    private fun move(view: View, x: Int, y: Int) {
+        val params = view.layoutParams as WindowManager.LayoutParams
+        if (!view.isAttachedToWindow || (params.x == x && params.y == y)) return
+        windowManager.updateViewLayout(view, params.apply { this.x = x; this.y = y })
+    }
+
+    /** Drags the button with the finger once it moves past the touch slop, then snaps it to the nearest edge on
+     * release (or cancel). Anything shorter is a tap. */
+    private fun dragToDock() = object : View.OnTouchListener {
+        val slop = ViewConfiguration.get(this@FloatingButtonService).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            val params = view.layoutParams as WindowManager.LayoutParams
+            val dx = event.rawX - downX
+            val dy = event.rawY - downY
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY; startX = params.x; startY = params.y
+                    moved = false
+                    view.isPressed = true
+                }
+                MotionEvent.ACTION_MOVE -> if (moved || hypot(dx, dy) > slop) {
+                    moved = true
+                    dragging = true
+                    view.isPressed = false
+                    move(view, startX + dx.roundToInt(), startY + dy.roundToInt())
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    if (moved) settle(view, ButtonDock.snap(area, params.x, params.y))
+                    else if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
+                }
+            }
+            return true
+        }
+    }
+
+    /** Docks the button at [to], sliding it there from where it was dropped. */
+    private fun settle(view: View, to: Dock) {
+        dock = to
+        val params = view.layoutParams as WindowManager.LayoutParams
+        val (fromX, fromY) = params.x to params.y
+        val (x, y) = ButtonDock.position(area, to)
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SNAP_MS
+            addUpdateListener {
+                val t = it.animatedFraction
+                move(view, fromX + ((x - fromX) * t).roundToInt(), fromY + ((y - fromY) * t).roundToInt())
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { dragging = false }
+            })
+            start()
+        }
     }
 
     /** The keyboard's round key look (key fill, pressed fill, ink mic) with a rule outline, as it sits over the app. */
@@ -87,6 +175,7 @@ class FloatingButtonService : AccessibilityService() {
         }
         contentDescription = getString(R.string.home_dictate)
         setOnClickListener { Log.i(TAG, "floating mic tapped") }
+        setOnTouchListener(dragToDock())
     }
 
     private fun oval(fill: Int) = GradientDrawable().apply {
@@ -100,5 +189,6 @@ class FloatingButtonService : AccessibilityService() {
         const val SETTLE_MS = 100L
         const val SIZE_DP = 44
         const val MARGIN_DP = 12
+        const val SNAP_MS = 150L
     }
 }
