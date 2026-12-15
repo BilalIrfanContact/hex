@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hex's floating mic (floating.FloatingButtonService). It reads only which field has focus, and the windows list to
      find the on-screen keyboard (flagRetrieveInteractiveWindows, which also brings typeWindowsChanged as it opens and
-     closes). -->
+     closes). From Android 13, flagInputMethodEditor gives it an input connection to the focused field, so a dictation
+     goes in the way a keyboard types while the person's own keyboard stays theirs (earlier Android ignores it). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagInputMethodEditor"
     android:canRetrieveWindowContent="true"
     android:description="@string/floating_button_description"
     android:notificationTimeout="100" />

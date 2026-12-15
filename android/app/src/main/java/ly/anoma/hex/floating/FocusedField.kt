@@ -1,15 +1,18 @@
 package ly.anoma.hex.floating
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.annotation.RequiresApi
 import ly.anoma.hex.R
 import ly.anoma.hex.keyboard.ClipboardRules
 
@@ -30,6 +33,13 @@ internal fun AccessibilityService.focusedEditable(): AccessibilityNodeInfo? {
     }
     return null
 }
+
+/** The input Hex's accessibility input method has started in the focused field (Android 13+, flagInputMethodEditor):
+ * its connection types there as a keyboard does, and its EditorInfo says what kind of field it is. Null below Android
+ * 13 and until the field's input has started, which can lag its focus. AccessibilityService's own InputMethod tracks
+ * the start and finish, so the service needs no subclass. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal fun AccessibilityService.startedInput(): InputMethod? = inputMethod?.takeIf { it.currentInputStarted }
 
 /** Puts [words] into editable [node] at its cursor (replacing a selection) with [dictationText]'s spacing and case in
  * [language] (a dictation language code), the caret ending after them. Returns false, changing nothing, for a password
