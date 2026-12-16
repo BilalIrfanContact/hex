@@ -1,0 +1,39 @@
+--- a/include/whisper.h
++++ b/include/whisper.h
+@@ -402,6 +402,12 @@
+     // Hex: the candidate the last decode on [state] chose (-1: none, as with fewer than two), each candidate's probability
+     // in [p] (up to [n] of them) and the step's time.
+     WHISPER_API int  hex_whisper_state_language(struct whisper_state * state, float * p, int n, int64_t * detect_us);
++    // Hex: the encoder window whisper_lang_auto_detect_with_state uses on [state], in 20 ms frames (0: the full 30 s).
++    // whisper_full sets its own from params.audio_ctx.
++    WHISPER_API void hex_whisper_state_set_audio_ctx(struct whisper_state * state, int frames);
++    // Hex: stops [state]'s CPU graphs at their next node once [stop] says so, where params.abort_callback is asked only
++    // after a whole encoder pass.
++    WHISPER_API void hex_whisper_state_set_stop(struct whisper_state * state, ggml_abort_callback stop, void * data);
+
+     WHISPER_API int whisper_n_len           (struct whisper_context * ctx); // mel length
+     WHISPER_API int whisper_n_len_from_state(struct whisper_state * state); // mel length
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -4282,6 +4282,21 @@
+     state->hex_detect_us = 0;
+ }
+
++void hex_whisper_state_set_audio_ctx(struct whisper_state * state, int frames) {
++    state->exp_n_audio_ctx = frames;
++}
++
++void hex_whisper_state_set_stop(struct whisper_state * state, ggml_abort_callback stop, void * data) {
++    for (ggml_backend_t backend : state->backends) {
++        ggml_backend_dev_t dev = ggml_backend_get_device(backend);
++        ggml_backend_reg_t reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++        auto * set_abort = reg ? (ggml_backend_set_abort_callback_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_set_abort_callback") : nullptr;
++        if (set_abort) {
++            set_abort(backend, stop, data);
++        }
++    }
++}
++
+ int hex_whisper_state_language(struct whisper_state * state, float * p, int n, int64_t * detect_us) {
+     for (int i = 0; i < n && i < (int) state->hex_p.size(); ++i) {
+         p[i] = state->hex_p[i];

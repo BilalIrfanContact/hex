@@ -555,3 +555,70 @@ Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboo
         return nullptr;
     }
 }
+
+// The newest dictation that stopped recording: no language is wanted for it, or for any before it, any more.
+static std::atomic<jlong> unwanted{0};
+
+extern "C" JNIEXPORT void JNICALL
+Java_ly_anoma_hex_speech_Whisper_stopDetecting(JNIEnv *, jobject, jlong job) { unwanted.store(job); }
+
+// Hinglish dictation's language, from the first seconds of a dictation still recording: 1 when the bundled model finds
+// English at least half as likely again as any other language it knows, 0 when not, -1 with no answer. It opens its own
+// copy of that model and closes it again (some 75 MB meanwhile), so it shares nothing with a decode and leaves no memory
+// taken once the Hinglish model starts writing. stopDetecting ends it between two graph nodes.
+extern "C" JNIEXPORT jint JNICALL
+Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject assets, jshortArray samples, jint threads,
+                                                jlong fast, jlong job) {
+    try {
+        const auto stopped = [](void *mine) { return unwanted.load() >= *static_cast<const jlong *>(mine); };
+        std::vector<float> pcm;
+        if (stopped(&job) || !samples || !read_pcm(env, samples, env->GetArrayLength(samples), pcm)) return -1;
+#ifndef NDEBUG
+        const auto started = std::chrono::steady_clock::now();
+        const auto since = [&] {
+            return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+        };
+#endif
+        // ggml's threads start on the cores of the thread that starts them. This one only ever runs this, so it stays there.
+        const jlong mask = pool_mask(fast, threads);
+        if (mask && gettid() != getpid()) {
+            cpu_set_t cores;
+            CPU_ZERO(&cores);
+            for (int core = 0; core < 64; ++core) if (mask >> core & 1) CPU_SET(core, &cores);
+            sched_setaffinity(0, sizeof(cores), &cores);
+        } else {
+            threads = unpinned_threads(threads);
+        }
+        std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(
+            load_bundled(env, assets, whisper_init_from_buffer_with_params_no_state), whisper_free);
+        if (!ctx || stopped(&job)) return -1;
+        std::unique_ptr<whisper_state, decltype(&whisper_free_state)> state(whisper_init_state(ctx.get()), whisper_free_state);
+        if (!state) return -1;
+#ifndef NDEBUG
+        const auto loaded = since();
+#endif
+        // 320 frames (6.4 s) for about 3.3 s of audio: a sixth of the full window's time, and no less right. On 477 such
+        // stretches of one person's speech, 2 of 235 in English weren't taken for it and none of 242 in Hinglish was, the
+        // worse mistake. The closest of those had English 0.92 times as likely as the language it was taken for, hence the
+        // 1.5; asking for twice as likely starts losing English.
+        hex_whisper_state_set_audio_ctx(state.get(), 320);
+        hex_whisper_state_set_stop(state.get(), stopped, &job);
+        std::vector<float> likely(whisper_lang_max_id() + 1);
+        int heard = -1;
+        if (whisper_pcm_to_mel_with_state(ctx.get(), state.get(), pcm.data(), static_cast<int>(pcm.size()), threads) == 0)
+            heard = whisper_lang_auto_detect_with_state(ctx.get(), state.get(), 0, threads, likely.data());
+        const float english = likely[whisper_lang_id("en")];
+        likely[whisper_lang_id("en")] = 0;
+        const auto other = std::max_element(likely.begin(), likely.end());
+        const bool is_english = heard >= 0 && english >= 1.5f * *other;
+#ifndef NDEBUG
+        // The choice and its time, never audio or words.
+        __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "Hinglish language %s (en %.2f, %s %.2f) in %lld ms, %lld of them loading, %d threads",
+                            heard < 0 ? stopped(&job) ? "stopped" : "failed" : is_english ? "en" : "hi-Latn", english,
+                            whisper_lang_str(static_cast<int>(other - likely.begin())), *other, since(), loaded, threads);
+#endif
+        return heard < 0 ? -1 : is_english;
+    } catch (...) {
+        return -1;
+    }
+}

@@ -357,6 +357,11 @@ internal object Whisper {
     external fun decode(handle: Long, small: Boolean, pcm: ShortArray, count: Int, threads: Int,
                         language: String, translate: Boolean, prompt: String?, job: Long): ByteArray?
     external fun abort(job: Long)
+    /** Whether [pcm], a dictation's first seconds, is English, heard by a copy of the bundled model opened for it alone: 1 it
+     * is, 0 it isn't, -1 no answer, as when it failed or [stopDetecting] ended it. */
+    external fun detectEnglish(assets: AssetManager, pcm: ShortArray, threads: Int, fastCores: Long, job: Long): Int
+    /** Ends [detectEnglish] for [job] and every dictation before it, from any thread, without waiting. */
+    external fun stopDetecting(job: Long)
     /** The last decode's timings, for Labs › Diagnostics (hexspeech.cpp says what each is). */
     external fun timings(): LongArray?
     /** What the last decode chose among the languages it was given (hexspeech.cpp says what each value is). */
