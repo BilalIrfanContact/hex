@@ -252,8 +252,9 @@ internal class SpeechPreferences(private val context: Context) {
         get() = prefs.getBoolean("fastEnglishOffByHand", false)
         set(value) { prefs.edit().putBoolean("fastEnglishOffByHand", value).apply() }
     // Labs › Hinglish dictation, off by default: once its model is downloaded, every dictation goes to it ([inHinglish]).
+    // Always off on a phone that can't run the model, whatever a restored backup says.
     var hinglish: Boolean
-        get() = prefs.getBoolean("hinglish", false)
+        get() = hinglishSupported && prefs.getBoolean("hinglish", false)
         set(value) = prefs.edit { putBoolean("hinglish", value) }
     // Labs › Pick the English model for this phone, off by default (ModelChoice).
     var pickModel: Boolean

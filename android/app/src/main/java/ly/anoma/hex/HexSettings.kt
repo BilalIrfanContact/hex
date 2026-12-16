@@ -546,8 +546,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                     }
                                 }
                                 Rule()
-                                HinglishRows(hinglish, hinglishModel, speech)
-                                Rule()
+                                if (hinglishSupported) { HinglishRows(hinglish, hinglishModel, speech); Rule() }
                                 // Labs › Pick the English model for this phone: off, nothing is measured or kept, and turning it
                                 // off deletes its numbers. A setting or download it already made stays, as an ordinary one.
                                 // On is a new request: an earlier by-hand off of faster English dictation no longer holds it.
