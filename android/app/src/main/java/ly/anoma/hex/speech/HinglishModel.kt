@@ -8,7 +8,7 @@ internal object HinglishModel {
     /** The longest audio decoded at once; a longer dictation goes in pieces ([SpeechPieces]). On 428 s of one person's
      * Hinglish and English, pieces of up to 10, 15, 20 and 30 s differed from each sentence decoded alone in 4% of words;
      * up to 40 s it was 8%, with whole sentences missing, and up to 60 s 14%. */
-    private const val MAX_SAMPLES = 20 * 16_000
+    const val MAX_SAMPLES = 20 * 16_000
     /** The languages it writes here: English alone, with digits and full stops, or Hindi and English mixed, in Roman script. */
     const val ENGLISH = "en"
     const val HINGLISH = "hi-Latn"

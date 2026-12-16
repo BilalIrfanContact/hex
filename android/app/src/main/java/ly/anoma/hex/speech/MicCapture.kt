@@ -58,7 +58,9 @@ internal class SpeechEdges(private val rate: Int = 16_000) {
         private set
     var last = 0
         private set
-    private var start = -1
+    /** Where the last stretch begins, speech or not yet. */
+    var start = -1
+        private set
     private var end = 0
     private var voice = 0
     fun block(at: Int, n: Int, voiced: Boolean) {

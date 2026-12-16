@@ -19,12 +19,15 @@ internal object SpeechPieces {
         val pieces = mutableListOf<IntRange>()
         var start = 0
         while (start < count) {
-            val end = if (count - start <= max) count else quietest(pcm, start + max - minOf(SEARCH, max / 2), start + max)
+            val end = if (count - start <= max) count else cut(pcm, start, max)
             speech(pcm, start, end)?.let { pieces += it }
             start = end
         }
         return pieces
     }
+
+    /** Where a piece that starts at [start] and goes on past [max] samples ends: its quietest moment. */
+    fun cut(pcm: ShortArray, start: Int, max: Int) = quietest(pcm, start + max - minOf(SEARCH, max / 2), start + max)
 
     /** The middle of the quietest [QUIET] samples in [from, to), the latest on a tie. */
     private fun quietest(pcm: ShortArray, from: Int, to: Int): Int {
@@ -40,7 +43,8 @@ internal object SpeechPieces {
         return at + QUIET / 2
     }
 
-    private fun speech(pcm: ShortArray, from: Int, to: Int): IntRange? {
+    /** The speech in [from, to) with its margins, as a recording's is kept; null for none. */
+    fun speech(pcm: ShortArray, from: Int, to: Int): IntRange? {
         val edges = SpeechEdges(RATE)
         for (at in from until to step BLOCK) {
             val n = minOf(BLOCK, to - at)
