@@ -95,3 +95,8 @@ endfunction()
 
 # Faster English dictation (Labs), loaded only when that switch is on.
 hex_transcribe_library(hexenglish Parakeet parakeet armv8-a)
+
+# Hinglish dictation (Labs), loaded only when that switch is on and the phone's CPU has what this is built for
+# (hinglishSupported checks): dot product and half-precision instructions nearly halve its decode time.
+hex_transcribe_library(hexhinglish Hinglish canary armv8.2-a+dotprod+fp16)
+target_compile_definitions(hexhinglish PRIVATE HEX_LANGUAGE="hi-Latn")

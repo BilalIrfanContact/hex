@@ -22,3 +22,14 @@ internal object Parakeet : TranscribeCpp {
     external override fun decode(handle: Long, pcm: ShortArray, count: Int, vocabulary: Array<String>?, job: Long): ByteArray?
     external override fun abort(job: Long)
 }
+
+/** Hinglish dictation (Labs): Indic-Transcribe-Flex writing Hindi and English speech in Roman script, in
+ * libhexhinglish.so. It runs only where [hinglishSupported]; it takes no [decode] vocabulary. */
+internal object Hinglish : TranscribeCpp {
+    init { System.loadLibrary("hexhinglish") }
+    external override fun load(file: String, threads: Int): Long
+    external override fun outOfMemory(): Boolean
+    external override fun free(handle: Long)
+    external override fun decode(handle: Long, pcm: ShortArray, count: Int, vocabulary: Array<String>?, job: Long): ByteArray?
+    external override fun abort(job: Long)
+}

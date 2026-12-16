@@ -12,7 +12,7 @@
 
 // A Labs model through transcribe.cpp, on the CPU only, from the file ModelStore verified. Each library built from this
 // (CMakeLists.txt) runs one model for one Kotlin object, HEX_JNI_CLASS, and is loaded only while that model's switch is on:
-// Parakeet, Faster English dictation.
+// Parakeet, Faster English dictation; Hinglish, Hinglish dictation, which also sets HEX_LANGUAGE.
 #define HEX_JNI_JOIN(type, method) Java_ly_anoma_hex_speech_##type##_##method
 #define HEX_JNI_NAME(type, method) HEX_JNI_JOIN(type, method)
 #define HEX_JNI(method) HEX_JNI_NAME(HEX_JNI_CLASS, method)
@@ -106,9 +106,13 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
     transcribe_run_params_init(&params);
     params.vocabulary = words.empty() ? nullptr : words.data();
     params.n_vocabulary = static_cast<int32_t>(words.size());
+#ifdef HEX_LANGUAGE
+    params.language = HEX_LANGUAGE;
+#else
     // Each word's start and end, for SentenceEnds (Kotlin): the text is the same with or without them, and they cost
     // no measurable time.
     params.timestamps = TRANSCRIBE_TIMESTAMPS_WORD;
+#endif
     struct AbortGuard {
         transcribe_session *s;
         ~AbortGuard() { transcribe_set_abort_callback(s, nullptr, nullptr); }
@@ -125,7 +129,14 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
                         status == TRANSCRIBE_OK ? "complete" : status == TRANSCRIBE_ERR_ABORTED ? "abandoned" : "failed",
                         static_cast<long long>(ms), count, static_cast<int>(words.size()));
 #endif
-    if (status != TRANSCRIBE_OK) return nullptr;
+#ifdef HEX_LANGUAGE
+    // Hinglish dictation has no second model to try: what was heard before a decode ran too long or began repeating
+    // itself is kept.
+    const bool partial = status == TRANSCRIBE_ERR_OUTPUT_TRUNCATED || status == TRANSCRIBE_ERR_OUTPUT_REPETITION;
+#else
+    const bool partial = false;
+#endif
+    if (status != TRANSCRIBE_OK && !partial) return nullptr;
     const char *text = transcribe_full_text(session);
     if (!text) return nullptr;
     // The text on the first line, then one "start\tend\tword" line (milliseconds) per word.
