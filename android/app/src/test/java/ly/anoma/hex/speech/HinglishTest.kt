@@ -32,10 +32,10 @@ class HinglishTest {
     }
 
     @Test fun aHinglishDictationIsNeverTimedForPickingTheEnglishModel() {
-        val times = DictationTimes(DictationPlace.Keyboard, 12_700, 12_000, ModelAtTick.Loaded, 0, true, 20, 25, 4_000,
-            4_100, -1, null)
+        fun times(ran: RanOn) = DictationTimes(DictationPlace.Keyboard, 12_700, 12_000, ModelAtTick.Loaded, 0, true, 20, 25,
+            4_000, 4_100, -1, null, ran)
         val english = SpeechOptions(Style.Polished, DictationLanguage.English, clean = false, translate = false)
-        assertNotNull(ModelChoice.sample(times, english))
-        assertNull(ModelChoice.sample(times, english.inHinglish()))
+        assertNotNull(ModelChoice.sample(times(RanOn.Standard), english))
+        assertNull(ModelChoice.sample(times(RanOn.Hinglish), english.inHinglish()))
     }
 }

@@ -35,7 +35,7 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options), options.hinglish)
+    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options))
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
@@ -112,11 +112,11 @@ internal object SpeechModel {
     /** Models opened since the process started (today's or the faster one), so a caller can tell whether a load read one. */
     private var opened = 0L
 
-    @Synchronized fun prepare(app: Context, engine: Engine, hinglish: Boolean = false): Boolean {
+    @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
         val before = opened
         when {
             engine == Engine.Hinglish -> openHinglish(app)
-            engine == Engine.Standard || openEnglish(app) != null -> { load(app, hinglish); ensurePool() }
+            engine == Engine.Standard || openEnglish(app) != null -> { load(app); ensurePool() }
         }
         keep()
         return opened != before
@@ -147,7 +147,7 @@ internal object SpeechModel {
         val decoded = transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
-                whisperPrompt(options.recognitionHints), job, options.hinglish) },
+                whisperPrompt(options.recognitionHints), job) },
             hinglish = { audio, n -> if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, job) { abandoned == job } } else null })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
@@ -198,21 +198,18 @@ internal object SpeechModel {
     }
 
     private fun decodeStandard(app: Context, pcm: ShortArray, count: Int, language: String, translate: Boolean, prompt: String?,
-                               job: Long, hinglish: Boolean): String? {
-        val small = load(app, hinglish)
+                               job: Long): String? {
+        val small = load(app)
         ensurePool()
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
-        // Unusable downloaded weights are removed and the dictation falls back to today's model: the bundled one, or for
-        // Hinglish the downloaded small one when it is there.
+        // Unusable downloaded weights are removed and fall back to the bundled model.
         if (bytes == null && small && abandoned != job) {
-            val failed = loaded
             unload()
-            listOf(ModelStore.hinglish, ModelStore.small).firstOrNull { it.installed(app)?.absolutePath == failed }?.delete(app)
-            val downloaded = load(app)
-            if (handle != 0L) { whisperRan = true; bytes = Whisper.decode(handle, downloaded, pcm, count, threads, language, translate, prompt, job) }
+            ModelStore.small.delete(app)
+            if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
         }
         return bytes?.decodeToString()?.trim()
     }
@@ -269,20 +266,16 @@ internal object SpeechModel {
 
     @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish(); HinglishModel.free() }
 
-    /** Loads Labs › Hinglish dictation's model when [hinglish] and it is usable, else today's: the downloaded small model,
-     * else the bundled one. Returns whether a downloaded (small-sized) model is the one loaded. A file that fails its
-     * SHA-256 or won't load is deleted, so its row offers the download again. */
-    private fun load(app: Context, hinglish: Boolean = false): Boolean {
-        val store = if (hinglish && ModelStore.hinglish.installed(app) != null) ModelStore.hinglish else ModelStore.small
-        val installed = store.installed(app)?.absolutePath
+    /** Loads today's model, freeing the others. Returns whether the downloaded one is the one loaded. */
+    private fun load(app: Context): Boolean {
+        val installed = ModelStore.small.installed(app)?.absolutePath
         if (handle != 0L && loaded == (installed ?: "")) return installed != null
         unload(); freeEnglish(); HinglishModel.free()
-        val path = store.verified(app)?.absolutePath
+        val path = ModelStore.small.verified(app)?.absolutePath
         if (path != null) {
             if (open(app, path)) return true
-            store.delete(app)
+            ModelStore.small.delete(app)
         }
-        if (store === ModelStore.hinglish) return load(app)
         open(app, null)
         return false
     }
