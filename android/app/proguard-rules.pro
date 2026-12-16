@@ -1,4 +1,4 @@
-# libhexspeech and libhexenglish resolve these classes and methods by their JNI names.
+# libhexspeech and the libraries built from hextranscribe.cpp resolve these classes and methods by their JNI names.
 -keep class ly.anoma.hex.speech.Whisper {
     native <methods>;
 }

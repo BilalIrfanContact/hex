@@ -10,8 +10,14 @@
 
 #include "transcribe.h"
 
-// Faster English dictation (Labs): NVIDIA's Parakeet TDT-CTC 110M through transcribe.cpp, on the CPU only, from the
-// file ModelStore verified. The library is loaded only while that switch is on.
+// A Labs model through transcribe.cpp, on the CPU only, from the file ModelStore verified. Each library built from this
+// (CMakeLists.txt) runs one model for one Kotlin object, HEX_JNI_CLASS, and is loaded only while that model's switch is on:
+// Parakeet, Faster English dictation.
+#define HEX_JNI_JOIN(type, method) Java_ly_anoma_hex_speech_##type##_##method
+#define HEX_JNI_NAME(type, method) HEX_JNI_JOIN(type, method)
+#define HEX_JNI(method) HEX_JNI_NAME(HEX_JNI_CLASS, method)
+#define HEX_TEXT(name) #name
+#define HEX_NAME(name) HEX_TEXT(name)
 
 // The dictation the person discarded (✕, or Home's Cancel), by MicCapture's job number, as in hexspeech.cpp.
 // transcribe.cpp asks before each stretch of speech it decodes, so a discarded dictation ends there.
@@ -20,7 +26,7 @@ static std::atomic<jlong> abandoned{0};
 static std::atomic<int> failure{TRANSCRIBE_OK};
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_speech_Parakeet_load(JNIEnv *env, jobject, jstring file, jint threads) {
+HEX_JNI(load)(JNIEnv *env, jobject, jstring file, jint threads) {
     try {
         // Nothing transcribe.cpp logs reaches logcat: some of it names words it heard.
         static const bool quiet = [] { transcribe_log_set([](transcribe_log_level, const char *, void *) {}, nullptr); return true; }();
@@ -59,18 +65,18 @@ Java_ly_anoma_hex_speech_Parakeet_load(JNIEnv *env, jobject, jstring file, jint 
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_ly_anoma_hex_speech_Parakeet_outOfMemory(JNIEnv *, jobject) { return failure.load() == TRANSCRIBE_ERR_OOM; }
+HEX_JNI(outOfMemory)(JNIEnv *, jobject) { return failure.load() == TRANSCRIBE_ERR_OOM; }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Parakeet_free(JNIEnv *, jobject, jlong handle) {
+HEX_JNI(free)(JNIEnv *, jobject, jlong handle) {
     try { transcribe_close(reinterpret_cast<transcribe_session *>(handle)); } catch (...) {}
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Parakeet_abort(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
+HEX_JNI(abort)(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_ly_anoma_hex_speech_Parakeet_decode(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
+HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
                                           jobjectArray vocabulary, jlong job) {
     try {
     auto session = reinterpret_cast<transcribe_session *>(handle);
@@ -115,7 +121,7 @@ Java_ly_anoma_hex_speech_Parakeet_decode(JNIEnv *env, jobject, jlong handle, jsh
 #ifndef NDEBUG
     // As hexspeech.cpp's line: the engine and outcome only, never audio or words.
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "english %s in %lld ms, %d samples, %d terms",
+    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", HEX_NAME(HEX_JNI_CLASS) " %s in %lld ms, %d samples, %d terms",
                         status == TRANSCRIBE_OK ? "complete" : status == TRANSCRIBE_ERR_ABORTED ? "abandoned" : "failed",
                         static_cast<long long>(ms), count, static_cast<int>(words.size()));
 #endif

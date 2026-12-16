@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
     cfg.decoding_method="greedy_search";
     auto ctx=SherpaOnnxCreateOfflineRecognizer(&cfg);
 #elif defined(TRANSCRIBE)
-    // Faster English dictation's settings (app/src/main/cpp/hexenglish.cpp): CPU only, the app's thread count.
+    // Faster English dictation's settings (app/src/main/cpp/hextranscribe.cpp): CPU only, the app's thread count.
     transcribe_model_load_params lp; transcribe_model_load_params_init(&lp); lp.backend=TRANSCRIBE_BACKEND_CPU;
     transcribe_session_params sp; transcribe_session_params_init(&sp); sp.n_threads=threads;
     transcribe_session *ctx=nullptr;

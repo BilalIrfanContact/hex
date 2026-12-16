@@ -50,7 +50,7 @@ The external editor received the notebook sentence **1.91 s after mic stop** and
 
 ## Faster English dictation (Labs)
 
-Measured on an API 35 Google ARM64 emulator (4 vCPUs, 4 GiB) under concurrent host load, so the absolute times below are slower than the idle run above: read the ratios. Both engines are the app's own release native builds through [native.cpp](native.cpp): `HEX_APP=1 ./whisperbench` is the downloaded small model exactly as `hexspeech.cpp` decodes it (window sized to the speech up to 8 s and, before #2716, the full window above; the token cap and single retry), and `./englishbench` (built with `-DTRANSCRIBE`) is Parakeet TDT-CTC 110M Q8_0 through transcribe.cpp as `hexenglish.cpp` runs it. Four threads; each clip's figure is the median of two runs. English only: the faster model is never used for another language.
+Measured on an API 35 Google ARM64 emulator (4 vCPUs, 4 GiB) under concurrent host load, so the absolute times below are slower than the idle run above: read the ratios. Both engines are the app's own release native builds through [native.cpp](native.cpp): `HEX_APP=1 ./whisperbench` is the downloaded small model exactly as `hexspeech.cpp` decodes it (window sized to the speech up to 8 s and, before #2716, the full window above; the token cap and single retry), and `./englishbench` (built with `-DTRANSCRIBE`) is Parakeet TDT-CTC 110M Q8_0 through transcribe.cpp as `hextranscribe.cpp` runs it. Four threads; each clip's figure is the median of two runs. English only: the faster model is never used for another language.
 
 | English clips | Small: wall / CPU | Faster: wall / CPU | Faster, ×less | Word errors (small / faster) |
 |---|---:|---:|---:|---:|
