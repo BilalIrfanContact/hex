@@ -1,5 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
+#include <sched.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -25,9 +27,34 @@ static std::atomic<jlong> abandoned{0};
 // Why the last load failed (transcribe_status), so the app can tell running out of memory from an unusable file.
 static std::atomic<int> failure{TRANSCRIBE_OK};
 
+// The cores the loaded model decodes on, a bit for each (0: wherever Android puts it), and its threads.
+static std::atomic<jlong> fast_cores{0};
+static std::atomic<int> decode_threads{1};
+
+// Keeps this thread on fast_cores while a decode runs, and with it the threads ggml starts from it for every graph (each
+// encoder pass and each word piece written): left alone, such short-lived threads land on slow cores and the rest wait
+// for them. Not done when the kernel allows fewer of those cores than there are threads, which is slower still, as
+// hexspeech.cpp's pool_mask found; never to the UI's thread. The thread's own cores are put back at the end.
+struct FastCores {
+    cpu_set_t before;
+    bool moved = false;
+    FastCores() {
+        const jlong cores = fast_cores.load();
+        if (!cores || gettid() == getpid() || sched_getaffinity(0, sizeof(before), &before) != 0) return;
+        cpu_set_t wanted, got;
+        CPU_ZERO(&wanted);
+        for (int core = 0; core < 64; ++core) if (cores >> core & 1) CPU_SET(core, &wanted);
+        moved = sched_setaffinity(0, sizeof(wanted), &wanted) == 0;
+        if (moved && (sched_getaffinity(0, sizeof(got), &got) != 0 || CPU_COUNT(&got) < decode_threads.load())) restore();
+    }
+    void restore() { if (moved) sched_setaffinity(0, sizeof(before), &before); moved = false; }
+    ~FastCores() { restore(); }
+};
+
 extern "C" JNIEXPORT jlong JNICALL
-HEX_JNI(load)(JNIEnv *env, jobject, jstring file, jint threads) {
+HEX_JNI(load)(JNIEnv *env, jobject, jstring file, jint threads, jlong cores) {
     try {
+        fast_cores.store(cores);
         // Nothing transcribe.cpp logs reaches logcat: some of it names words it heard.
         static const bool quiet = [] { transcribe_log_set([](transcribe_log_level, const char *, void *) {}, nullptr); return true; }();
         (void) quiet;
@@ -39,6 +66,7 @@ HEX_JNI(load)(JNIEnv *env, jobject, jstring file, jint threads) {
         transcribe_session_params options;
         transcribe_session_params_init(&options);
         options.n_threads = std::clamp<int>(threads, 1, 4);
+        decode_threads.store(options.n_threads);
         transcribe_session *session = nullptr;
         transcribe_status status = TRANSCRIBE_ERR_OOM;
         try {
@@ -121,7 +149,10 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
 #ifndef NDEBUG
     const auto started = std::chrono::steady_clock::now();
 #endif
-    const transcribe_status status = transcribe_run(session, pcm.data(), count, &params);
+    const transcribe_status status = [&] {
+        FastCores kept;
+        return transcribe_run(session, pcm.data(), count, &params);
+    }();
 #ifndef NDEBUG
     // As hexspeech.cpp's line: the engine and outcome only, never audio or words.
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
