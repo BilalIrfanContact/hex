@@ -446,7 +446,7 @@
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
     <string name="floating_button">Hex yüzen mikrofon</string>
-    <string name="floating_button_description">Herhangi bir uygulamada yazarken klavyenin üstünde bir mikrofon düğmesi gösterir. Hex yalnızca hangi metin alanında olduğunuza bakar; düğmeyi yerleştirmek ve dikte ettiğiniz metni oraya koymak için. Bunların hiçbirini saklamaz.</string>
+    <string name="floating_button_description">Herhangi bir uygulamada yazarken klavyenin üstünde bir mikrofon düğmesi gösterir. Hex yalnızca hangi metin alanında olduğunuza bakar; düğmeyi yerleştirmek ve dikte ettiğiniz metni oraya koymak için. Bunların hiçbirini saklamaz. Labs’ta “Düzeltmelerimden öğren” açıkken, dikte ettikten sonra en fazla bir dakika boyunca o alanı da okur ve yalnızca düzelttiğiniz kelimeleri saklar.</string>
     <string name="floating_mic_size">Yüzen mikrofon boyutu</string>
     <string name="floating_mic_size_detail">Yüzen mikrofon düğmesinin diğer uygulamalardaki boyutu</string>
     <string name="floating_mic_size_note">Yeni boyut, bir uygulamada bir sonraki yazışınızda görünür.</string>

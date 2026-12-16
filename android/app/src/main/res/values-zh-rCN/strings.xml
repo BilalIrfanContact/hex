@@ -435,7 +435,7 @@
     <string name="quick_copied">已复制。请粘贴到你刚才输入的位置。</string>
     <string name="quick_close">关闭</string>
     <string name="floating_button">Hex 悬浮麦克风</string>
-    <string name="floating_button_description">在任何应用中打字时，在键盘上方显示一个麦克风按钮。Hex 只查看你所在的文本框，用来放置按钮并把听写的文字填入其中，不会保存任何内容。</string>
+    <string name="floating_button_description">在任何应用中打字时，在键盘上方显示一个麦克风按钮。Hex 只查看你所在的文本框，用来放置按钮并把听写的文字填入其中，不会保存任何内容。在实验室中开启“从我的修改中学习”后，Hex 还会在你听写后最多一分钟内读取该文本框，只保存你改正的词。</string>
     <string name="floating_mic_size">悬浮麦克风大小</string>
     <string name="floating_mic_size_detail">悬浮麦克风按钮在其他应用中的大小</string>
     <string name="floating_mic_size_note">下次在应用中打字时，悬浮麦克风会使用新的大小。</string>

@@ -561,7 +561,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Toggle(stringResource(R.string.listen_for_language), stringResource(R.string.listen_for_language_detail),
                                     listenForLanguage, noteLines = Int.MAX_VALUE) { speech.listenForLanguage = it }
                                 Rule()
-                                // Labs › Learn from my fixes: off, the keyboard tracks nothing, applies nothing and
+                                // Labs › Learn from my fixes: off, Hex tracks nothing, applies nothing and
                                 // offers no hints; on, the learned word pairs are listed with a switch each.
                                 Toggle(stringResource(R.string.learn_fixes), stringResource(R.string.learn_fixes_detail),
                                     learnFixes, noteLines = Int.MAX_VALUE) {
