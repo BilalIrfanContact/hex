@@ -37,6 +37,9 @@ internal fun speechSpan(first: Int, last: Int, count: Int, rate: Int = 16_000): 
     if (first < 0) 0 until count
     else maxOf(0, first - rate * SPEECH_LEAD_MS / 1000) until minOf(count, last + rate * SPEECH_TAIL_MS / 1000)
 
+/** The RMS a 40 ms block is voiced above: −48 dBFS. */
+internal const val VOICED = .004
+
 /** Voiced 40 ms blocks less than SPEECH_GAP_MS apart form a stretch, which is speech once it holds SPEECH_MIN_MS of
  * voice. A click, a knock or the tap on ✓ (one or two loud blocks) away from the speech never is, so it doesn't stretch
  * what Whisper hears; any word is longer. */
@@ -446,8 +449,8 @@ internal class MicCapture(
                 var energy = 0.0
                 for (i in count until count + n) energy += pcm[i].toDouble() * pcm[i]
                 val rms = sqrt(energy / n) / 32768.0
-                if (rms > .004) voiced += n
-                edges.block(count, n, rms > .004)
+                if (rms > VOICED) voiced += n
+                edges.block(count, n, rms > VOICED)
                 count += n
                 val end = ticket.end
                 if (end != null) {
