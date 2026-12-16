@@ -41,19 +41,53 @@ static void drop_pool(whisper_context *ctx) {
     ggml_threadpool_free(found->second.threads);
     pools.erase(found);
 }
+
+// How every model here is opened.
+static whisper_context_params model_options() {
+#ifdef NDEBUG
+    // whisper.cpp also installs this callback for ggml. Set it before either engine starts.
+    static const bool quiet = [] {
+        whisper_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
+        return true;
+    }();
+    (void)quiet;
+#endif
+    auto options = whisper_context_default_params();
+    options.use_gpu = false;
+    return options;
+}
+
+// The bundled model, read from the APK by [init] (one of whisper.cpp's); null when it can't be.
+static whisper_context *load_bundled(JNIEnv *env, jobject assets, decltype(&whisper_init_from_buffer_with_params) init) {
+    auto manager = AAssetManager_fromJava(env, assets);
+    if (!manager) return nullptr;
+    std::unique_ptr<AAsset, decltype(&AAsset_close)> model(
+        AAssetManager_open(manager, "whisper-tiny.bin", AASSET_MODE_BUFFER), AAsset_close);
+    if (!model) return nullptr;
+    auto data = const_cast<void *>(AAsset_getBuffer(model.get()));
+    if (!data) return nullptr;
+    // The weights are copied into the context, so the asset can close afterwards.
+    return init(data, AAsset_getLength(model.get()), model_options());
+}
+
+// The first [count] of [samples] as whisper.cpp takes them; false when they can't be read.
+static bool read_pcm(JNIEnv *env, jshortArray samples, int count, std::vector<float> &pcm) {
+    if (!samples || count < 1 || count > env->GetArrayLength(samples)) return false;
+    pcm.resize(count);
+    jshort page[2048];
+    for (int i = 0; i < count; i += 2048) {
+        const int n = std::min(2048, count - i);
+        env->GetShortArrayRegion(samples, i, n, page);
+        if (env->ExceptionCheck()) return false;
+        for (int j = 0; j < n; ++j) pcm[i + j] = page[j] / 32768.0f;
+    }
+    return true;
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_ly_anoma_hex_speech_Whisper_load(JNIEnv *env, jobject, jobject assets, jstring file) {
     try {
-#ifdef NDEBUG
-        // whisper.cpp also installs this callback for ggml. Set it before either engine starts.
-        static const bool quiet = [] {
-            whisper_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
-            return true;
-        }();
-        (void)quiet;
-#endif
-        auto options = whisper_context_default_params();
-        options.use_gpu = false;
+        const auto options = model_options();
         whisper_context *ctx = nullptr;
         if (file) {
             const char *path = env->GetStringUTFChars(file, nullptr);
@@ -66,15 +100,7 @@ Java_ly_anoma_hex_speech_Whisper_load(JNIEnv *env, jobject, jobject assets, jstr
             }
             env->ReleaseStringUTFChars(file, path);
         } else {
-            auto manager = AAssetManager_fromJava(env, assets);
-            if (!manager) return 0;
-            std::unique_ptr<AAsset, decltype(&AAsset_close)> model(
-                AAssetManager_open(manager, "whisper-tiny.bin", AASSET_MODE_BUFFER), AAsset_close);
-            if (!model) return 0;
-            auto data = const_cast<void *>(AAsset_getBuffer(model.get()));
-            if (!data) return 0;
-            // The weights are copied into the context, so the asset can close afterwards.
-            ctx = whisper_init_from_buffer_with_params(data, AAsset_getLength(model.get()), options);
+            ctx = load_bundled(env, assets, whisper_init_from_buffer_with_params);
         }
 #ifndef NDEBUG
         __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "%s model %s", file ? "small" : "tiny", ctx ? "loaded" : "failed");
@@ -331,15 +357,8 @@ Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboo
                                          jlong job) {
     try {
     auto ctx = reinterpret_cast<whisper_context *>(handle);
-    if (!ctx || !samples || count < 1 || count > env->GetArrayLength(samples)) return nullptr;
-    std::vector<float> pcm(count);
-    jshort page[2048];
-    for (int i = 0; i < count; i += 2048) {
-        const int n = std::min(2048, count - i);
-        env->GetShortArrayRegion(samples, i, n, page);
-        if (env->ExceptionCheck()) return nullptr;
-        for (int j = 0; j < n; ++j) pcm[i + j] = page[j] / 32768.0f;
-    }
+    std::vector<float> pcm;
+    if (!ctx || !read_pcm(env, samples, count, pcm)) return nullptr;
     auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     // Dictation asks for at most 4; Labs › Diagnostics also tries 6.
     params.n_threads = std::clamp<int>(threads, 1, 8);
