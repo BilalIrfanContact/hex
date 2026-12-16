@@ -9,6 +9,9 @@ internal object HinglishModel {
      * Hinglish and English, pieces of up to 10, 15, 20 and 30 s differed from each sentence decoded alone in 4% of words;
      * up to 40 s it was 8%, with whole sentences missing, and up to 60 s 14%. */
     private const val MAX_SAMPLES = 20 * 16_000
+    /** The languages it writes here: English alone, with digits and full stops, or Hindi and English mixed, in Roman script. */
+    const val ENGLISH = "en"
+    const val HINGLISH = "hi-Latn"
     private var session = 0L
     /** Whether libhexhinglish.so has been loaded in this process: until then nothing touches [Hinglish]. */
     @Volatile private var used = false
@@ -25,12 +28,13 @@ internal object HinglishModel {
         return loaded
     }
 
-    /** What was said, or null when a piece failed or [abandoned] says the person discarded the dictation. */
-    fun decode(pcm: ShortArray, count: Int, job: Long, abandoned: () -> Boolean): String? {
+    /** What was said, every piece written in [language], or null when a piece failed or [abandoned]
+     * says the person discarded the dictation. */
+    fun decode(pcm: ShortArray, count: Int, language: String, job: Long, abandoned: () -> Boolean): String? {
         val texts = SpeechPieces.of(pcm, count, MAX_SAMPLES).map { piece ->
             if (abandoned()) return null
             val audio = if (piece.first == 0) pcm else pcm.copyOfRange(piece.first, piece.last + 1)
-            Hinglish.decode(session, audio, piece.count(), null, job)?.decodeToString()?.trim() ?: return null
+            Hinglish.decode(session, audio, piece.count(), language, null, job)?.decodeToString()?.trim() ?: return null
         }
         return SplitContractions.joined(texts.filter(String::isNotEmpty).joinToString(" "))
     }

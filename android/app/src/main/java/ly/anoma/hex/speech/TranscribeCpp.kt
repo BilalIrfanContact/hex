@@ -8,8 +8,9 @@ internal interface TranscribeCpp {
     fun load(file: String, threads: Int, cores: Long): Long
     fun outOfMemory(): Boolean
     fun free(handle: Long)
-    /** UTF-8 text, or null when it failed or [abort] stopped it. [vocabulary] is the person's own words, in order. */
-    fun decode(handle: Long, pcm: ShortArray, count: Int, vocabulary: Array<String>?, job: Long): ByteArray?
+    /** UTF-8 text, or null when it failed or [abort] stopped it. [language] is the one to write in, null for a model with
+     * only one; [vocabulary] is the person's own words, in order. */
+    fun decode(handle: Long, pcm: ShortArray, count: Int, language: String?, vocabulary: Array<String>?, job: Long): ByteArray?
     fun abort(job: Long)
 }
 
@@ -20,7 +21,7 @@ internal object Parakeet : TranscribeCpp {
     external override fun load(file: String, threads: Int, cores: Long): Long
     external override fun outOfMemory(): Boolean
     external override fun free(handle: Long)
-    external override fun decode(handle: Long, pcm: ShortArray, count: Int, vocabulary: Array<String>?, job: Long): ByteArray?
+    external override fun decode(handle: Long, pcm: ShortArray, count: Int, language: String?, vocabulary: Array<String>?, job: Long): ByteArray?
     external override fun abort(job: Long)
 }
 
@@ -31,6 +32,6 @@ internal object Hinglish : TranscribeCpp {
     external override fun load(file: String, threads: Int, cores: Long): Long
     external override fun outOfMemory(): Boolean
     external override fun free(handle: Long)
-    external override fun decode(handle: Long, pcm: ShortArray, count: Int, vocabulary: Array<String>?, job: Long): ByteArray?
+    external override fun decode(handle: Long, pcm: ShortArray, count: Int, language: String?, vocabulary: Array<String>?, job: Long): ByteArray?
     external override fun abort(job: Long)
 }

@@ -148,7 +148,7 @@ internal object SpeechModel {
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                 whisperPrompt(options.recognitionHints), job) },
-            hinglish = { audio, n -> if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, job) { abandoned == job } } else null })
+            hinglish = { audio, n -> if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, HinglishModel.HINGLISH, job) { abandoned == job } } else null })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
@@ -171,7 +171,7 @@ internal object SpeechModel {
 
     private fun decodeEnglish(app: Context, pcm: ShortArray, count: Int, vocabulary: List<String>, job: Long): EnglishResult {
         decodeStarts()
-        return Parakeet.decode(english, pcm, count, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)
+        return Parakeet.decode(english, pcm, count, null, vocabulary.takeIf { it.isNotEmpty() }?.toTypedArray(), job)
             ?.decodeToString()?.let { decoded ->
                 // A formatting step never costs a dictation: if it fails, the model's text goes out as it came.
                 try {

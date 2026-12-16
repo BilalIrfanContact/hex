@@ -14,7 +14,7 @@
 
 // A Labs model through transcribe.cpp, on the CPU only, from the file ModelStore verified. Each library built from this
 // (CMakeLists.txt) runs one model for one Kotlin object, HEX_JNI_CLASS, and is loaded only while that model's switch is on:
-// Parakeet, Faster English dictation; Hinglish, Hinglish dictation, which also sets HEX_LANGUAGE.
+// Parakeet, Faster English dictation; Hinglish, Hinglish dictation.
 #define HEX_JNI_JOIN(type, method) Java_ly_anoma_hex_speech_##type##_##method
 #define HEX_JNI_NAME(type, method) HEX_JNI_JOIN(type, method)
 #define HEX_JNI(method) HEX_JNI_NAME(HEX_JNI_CLASS, method)
@@ -103,8 +103,9 @@ HEX_JNI(free)(JNIEnv *, jobject, jlong handle) {
 extern "C" JNIEXPORT void JNICALL
 HEX_JNI(abort)(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
 
+// [language] is the one Hinglish dictation's model writes in; Parakeet writes English only and is given none.
 extern "C" JNIEXPORT jbyteArray JNICALL
-HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
+HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count, jstring language,
                                           jobjectArray vocabulary, jlong job) {
     try {
     auto session = reinterpret_cast<transcribe_session *>(handle);
@@ -134,13 +135,18 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
     transcribe_run_params_init(&params);
     params.vocabulary = words.empty() ? nullptr : words.data();
     params.n_vocabulary = static_cast<int32_t>(words.size());
-#ifdef HEX_LANGUAGE
-    params.language = HEX_LANGUAGE;
-#else
-    // Each word's start and end, for SentenceEnds (Kotlin): the text is the same with or without them, and they cost
-    // no measurable time.
-    params.timestamps = TRANSCRIBE_TIMESTAMPS_WORD;
-#endif
+    std::string written;
+    if (language) {
+        const char *code = env->GetStringUTFChars(language, nullptr);
+        if (!code) return nullptr;
+        written = code;
+        env->ReleaseStringUTFChars(language, code);
+        params.language = written.c_str();
+    } else {
+        // Each word's start and end, for SentenceEnds (Kotlin): the text is the same with or without them, and they cost
+        // no measurable time.
+        params.timestamps = TRANSCRIBE_TIMESTAMPS_WORD;
+    }
     struct AbortGuard {
         transcribe_session *s;
         ~AbortGuard() { transcribe_set_abort_callback(s, nullptr, nullptr); }
@@ -156,17 +162,14 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
 #ifndef NDEBUG
     // As hexspeech.cpp's line: the engine and outcome only, never audio or words.
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", HEX_NAME(HEX_JNI_CLASS) " %s in %lld ms, %d samples, %d terms",
+    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", HEX_NAME(HEX_JNI_CLASS) " %s %s in %lld ms, %d samples, %d terms",
+                        language ? written.c_str() : "en",
                         status == TRANSCRIBE_OK ? "complete" : status == TRANSCRIBE_ERR_ABORTED ? "abandoned" : "failed",
                         static_cast<long long>(ms), count, static_cast<int>(words.size()));
 #endif
-#ifdef HEX_LANGUAGE
     // Hinglish dictation has no second model to try: what was heard before a decode ran too long or began repeating
     // itself is kept.
-    const bool partial = status == TRANSCRIBE_ERR_OUTPUT_TRUNCATED || status == TRANSCRIBE_ERR_OUTPUT_REPETITION;
-#else
-    const bool partial = false;
-#endif
+    const bool partial = language && (status == TRANSCRIBE_ERR_OUTPUT_TRUNCATED || status == TRANSCRIBE_ERR_OUTPUT_REPETITION);
     if (status != TRANSCRIBE_OK && !partial) return nullptr;
     const char *text = transcribe_full_text(session);
     if (!text) return nullptr;
