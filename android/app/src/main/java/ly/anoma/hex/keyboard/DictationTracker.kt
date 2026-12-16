@@ -16,7 +16,7 @@ internal class DictationTracker(
         const val editWindow = 60_000L
         const val redictationWindow = 20_000L
         const val anchorLength = 32
-        /** How often the keyboard checks a dictation still being followed. */
+        /** How often the keyboard, or the floating mic, checks a dictation still being followed. */
         const val checkInterval = 10_000L
     }
 
@@ -105,8 +105,9 @@ internal class DictationTracker(
         current.emptiedAt = now()
     }
 
-    /** Hex's own Delete took text (the key, its held repeat, a delete slide or a swipe): the person removed
-     * it, so a field that then empties was deleted by them and the next dictation is a redictation. */
+    /** Hex's own Delete took text (the key, its held repeat, a delete slide or a swipe), or another keyboard's is
+     * about to (the floating mic's DictationFollower): the person removed it, so a field that then empties was
+     * deleted by them and the next dictation is a redictation. */
     fun keyboardRemoved() {
         tracked?.byPerson = true
     }
