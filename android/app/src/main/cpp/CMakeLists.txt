@@ -101,5 +101,5 @@ endfunction()
 hex_transcribe_library(hexenglish Parakeet parakeet armv8-a)
 
 # Hinglish dictation (Labs), loaded only when that switch is on and the phone's CPU has what this is built for
-# (hinglishSupported checks): dot product and half-precision instructions nearly halve its decode time.
+# (hinglishSupported checks): dot product and half-precision instructions nearly halve its decode time, given every fast core.
 hex_transcribe_library(hexhinglish Hinglish canary armv8.2-a+dotprod+fp16)
