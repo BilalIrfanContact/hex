@@ -18,6 +18,9 @@ import ly.anoma.hex.speech.SpeechPreferences
         speech.hinglish = it
         if (!it && model != ModelStore.State.Ready) store.delete(context)
     }
+    Rule()
+    // Its licence asks for this line where the model is offered.
+    Entry(stringResource(R.string.hinglish_credit), titleLines = 2)
     if (!on) return
     Rule()
     when (model) {

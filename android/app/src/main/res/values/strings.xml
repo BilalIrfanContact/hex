@@ -162,6 +162,8 @@
     <!-- Labs › Hinglish dictation; its download rows reuse Faster English dictation's. -->
     <string name="hinglish">Hinglish dictation</string>
     <string name="hinglish_detail">Writes Hindi and English speech in Roman script (Hinglish) after a one-time %1$d MB download. While on, it replaces every other dictation model and language.</string>
+    <!-- The model's licence fixes this wording: never translated or changed. -->
+    <string name="hinglish_credit" translatable="false">Built with Indic-Transcribe-Flex from Bodhan AI / AI4Bharat.</string>
     <string name="hinglish_in_use">Every dictation uses Hinglish dictation (Labs).</string>
     <string name="fast_english_download">Download %1$d MB</string>
     <string name="fast_english_loading">Downloading %1$d MB · %2$d%%</string>
