@@ -144,6 +144,9 @@
     <string name="labs_dictation">Dikte</string>
     <string name="fast_english">Daha hızlı İngilizce dikte</string>
     <string name="fast_english_detail">Tek seferlik %1$d MB indirmeden sonra birkaç kat daha hızlı. Diğer diller değişmez.</string>
+    <string name="hinglish">Hinglish dikte</string>
+    <string name="hinglish_detail">Tek seferlik %1$d MB indirmeden sonra Hintçe ve İngilizce konuşmayı Latin harfleriyle (Hinglish) yazar. Açıkken diğer tüm dikte modellerinin ve dillerinin yerini alır.</string>
+    <string name="hinglish_in_use">Tüm dikteler Hinglish dikteyi kullanıyor (Labs).</string>
     <string name="fast_english_download">%1$d MB indir</string>
     <string name="fast_english_loading">%1$d MB indiriliyor · %%%2$d</string>
     <string name="fast_english_ready">Hazır · %1$d MB</string>

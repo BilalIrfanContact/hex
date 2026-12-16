@@ -143,6 +143,9 @@
     <string name="labs_dictation">听写</string>
     <string name="fast_english">更快的英语听写</string>
     <string name="fast_english_detail">一次性下载 %1$d MB 后，英语听写快数倍。其他语言不受影响。</string>
+    <string name="hinglish">Hinglish 听写</string>
+    <string name="hinglish_detail">一次性下载 %1$d MB 后，用拉丁字母（Hinglish）写出印地语和英语语音。开启期间，它会取代所有其他听写模型和语言。</string>
+    <string name="hinglish_in_use">所有听写都使用 Hinglish 听写（Labs）。</string>
     <string name="fast_english_download">下载 %1$d MB</string>
     <string name="fast_english_loading">正在下载 %1$d MB · %2$d%%</string>
     <string name="fast_english_ready">已就绪 · %1$d MB</string>

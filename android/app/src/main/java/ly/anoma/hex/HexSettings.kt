@@ -122,7 +122,7 @@ private val HoldSpace.detail get() = when (this) {
 }
 
 /** Faster English dictation's download problem, on its Labs row and the Dictation page's line. */
-private fun fastEnglishProblem(problem: ModelStore.Problem) = when (problem) {
+internal fun fastEnglishProblem(problem: ModelStore.Problem) = when (problem) {
     ModelStore.Problem.Connection -> R.string.fast_english_no_connection
     ModelStore.Problem.Space -> R.string.fast_english_no_space
     ModelStore.Problem.Server -> R.string.fast_english_stopped
@@ -197,6 +197,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val storedFixes = remember(revision) { fixStore.hasRecords() }
     var forgetting by remember { mutableStateOf(false) }
     val english = ModelStore.english.state.collectAsState().value
+    val hinglish = remember(revision) { speech.hinglish }
+    val hinglishModel = ModelStore.hinglish.state.collectAsState().value
     var signatureDraft by remember { mutableStateOf(speech.signatureText) }
     val emojiSuggestions = remember(revision) { typing.emojiSuggestions }
     val emojiSearch = remember(revision) { typing.emojiSearch }
@@ -431,7 +433,9 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             // Chosen for this phone (Labs › Pick the English model for this phone), the line says what is
                             // true now: waiting for Wi-Fi, downloading, stopped, or in use.
                             val size = ModelStore.english.megabytes
-                            val line = if (!fastEnglish || listening) null else if (chosenForPhone) when (english) {
+                            // Labs › Hinglish dictation, downloaded, takes every dictation, so it is the line then.
+                            val line = if (hinglish && hinglishModel == ModelStore.State.Ready) stringResource(R.string.hinglish_in_use)
+                            else if (!fastEnglish || listening) null else if (chosenForPhone) when (english) {
                                 ModelStore.State.Ready -> stringResource(R.string.fast_english_chosen)
                                 ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_chosen_waiting, size)
                                 is ModelStore.State.Loading -> stringResource(R.string.fast_english_chosen_loading, size, english.percent)
@@ -541,6 +545,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                             })
                                     }
                                 }
+                                Rule()
+                                HinglishRows(hinglish, hinglishModel, speech)
                                 Rule()
                                 // Labs › Pick the English model for this phone: off, nothing is measured or kept, and turning it
                                 // off deletes its numbers. A setting or download it already made stays, as an ordinary one.

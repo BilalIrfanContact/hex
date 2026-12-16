@@ -148,6 +148,9 @@
     <string name="labs_dictation">Диктовка</string>
     <string name="fast_english">Быстрая диктовка на английском</string>
     <string name="fast_english_detail">В несколько раз быстрее после разовой загрузки %1$d МБ. Другие языки не меняются.</string>
+    <string name="hinglish">Диктовка на хинглише</string>
+    <string name="hinglish_detail">Записывает речь на хинди и английском латиницей (хинглиш) после разовой загрузки %1$d МБ. Пока включено, заменяет все остальные модели и языки диктовки.</string>
+    <string name="hinglish_in_use">Вся диктовка идёт через диктовку на хинглише (Labs).</string>
     <string name="fast_english_download">Загрузить %1$d МБ</string>
     <string name="fast_english_loading">Загрузка %1$d МБ · %2$d%%</string>
     <string name="fast_english_ready">Готово · %1$d МБ</string>
