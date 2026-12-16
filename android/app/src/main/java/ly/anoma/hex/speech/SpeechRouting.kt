@@ -11,6 +11,12 @@ internal fun engineFor(options: SpeechOptions): Engine =
     if (options.fastEnglish && options.spoken == DictationLanguage.English && !options.translate && options.candidates.size <= 1)
         Engine.English else Engine.Standard
 
+/** Labs › Hinglish dictation, its model downloaded: every dictation goes to that model whatever the language, Paste in
+ * English, Labs › Automatic listens for the language or Faster English dictation say. It writes Hindi and English speech
+ * as Roman-script Hinglish when decoded as English, so the text is formatted and inserted as English too. */
+internal fun SpeechOptions.inHinglish() =
+    copy(spoken = DictationLanguage.English, translate = false, candidates = emptyList(), fastEnglish = false, hinglish = true)
+
 /** Why the faster model couldn't run: no verified file (missing, or failing its SHA-256), Android short of memory for
  * it (before loading it, or its load ran out), or a load that failed otherwise. */
 internal enum class Unready { NoFile, LowMemory, LoadFailed }

@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
+import androidx.core.content.edit
 import java.util.Locale
 
 internal enum class Style { Polished, Casual, Notes, Verbatim }
@@ -137,7 +138,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val replacements: List<WordReplacement> = emptyList(),
                                    /** Labs › Automatic listens for the language's candidates, [spoken] first: empty unless
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
-                                   val candidates: List<DictationLanguage> = emptyList()) {
+                                   val candidates: List<DictationLanguage> = emptyList(),
+                                   /** Labs › Hinglish dictation with its model downloaded ([inHinglish]): that model writes it. */
+                                   val hinglish: Boolean = false) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -248,6 +251,10 @@ internal class SpeechPreferences(private val context: Context) {
     var fastEnglishOffByHand: Boolean
         get() = prefs.getBoolean("fastEnglishOffByHand", false)
         set(value) { prefs.edit().putBoolean("fastEnglishOffByHand", value).apply() }
+    // Labs › Hinglish dictation, off by default: once its model is downloaded, every dictation goes to it ([inHinglish]).
+    var hinglish: Boolean
+        get() = prefs.getBoolean("hinglish", false)
+        set(value) = prefs.edit { putBoolean("hinglish", value) }
     // Labs › Pick the English model for this phone, off by default (ModelChoice).
     var pickModel: Boolean
         get() = prefs.getBoolean("pickModel", false)
@@ -276,15 +283,19 @@ internal class SpeechPreferences(private val context: Context) {
         get() = SoundSet.matching(prefs.getString("soundSet", null))
         set(value) { prefs.edit().putString("soundSet", value.name).apply() }
     fun options(nextEnglish: Boolean?): SpeechOptions {
-        val translated = translation && translatable && (nextEnglish ?: true)
+        // Only a downloaded file counts (a size check here; its SHA-256 is checked when it loads), so until then, or with
+        // the switch off, dictation is exactly as it was.
+        val hinglishReady = hinglish && ModelStore.hinglish.installed(context) != null
+        val translated = !hinglishReady && translation && translatable && (nextEnglish ?: true)
         // A translated dictation is English the model wrote: nothing learned applies to it, and it hints nothing.
         val learned = if (learnFixes && !translated) fixes.active() else emptyList()
         val terms = if (customVocabulary) vocabularyTerms else emptyList()
         // Formatting forces the spellings in vocabulary. Learned words join it only when they carry a capital,
         // as iOS's spellings do; their other words are recognition hints alone.
         val vocabulary = forcedSpellings(terms, learned, learnFixes, translated)
-        return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
+        val options = SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
             if (customVocabulary) wordReplacements else emptyList(), candidates)
+        return if (hinglishReady) options.inHinglish() else options
     }
 }

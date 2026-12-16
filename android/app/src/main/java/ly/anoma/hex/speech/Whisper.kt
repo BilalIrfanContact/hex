@@ -35,7 +35,7 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options))
+    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options), options.hinglish)
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
@@ -55,7 +55,8 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
 }
 
 /** The one speech model in Hex's process, shared by the keyboard and Home. It loads when a dictation
- * starts (the downloaded model, else the bundled one, or Labs › Faster English dictation's for English),
+ * starts (the downloaded model, else the bundled one, Labs › Faster English dictation's for English, or Labs › Hinglish
+ * dictation's for every dictation while it is on and downloaded),
  * stays loaded between dictations and is freed after [KEEP_MS] without one, or when Android asks for
  * memory. Nothing runs while it waits. Loading one model frees the other. */
 internal object SpeechModel {
@@ -111,9 +112,9 @@ internal object SpeechModel {
     /** Models opened since the process started (today's or the faster one), so a caller can tell whether a load read one. */
     private var opened = 0L
 
-    @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
+    @Synchronized fun prepare(app: Context, engine: Engine, hinglish: Boolean = false): Boolean {
         val before = opened
-        if (engine == Engine.Standard || openEnglish(app) != null) { load(app); ensurePool() }
+        if (engine == Engine.Standard || openEnglish(app) != null) { load(app, hinglish); ensurePool() }
         keep()
         return opened != before
     }
@@ -143,7 +144,7 @@ internal object SpeechModel {
         val decoded = transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
-                whisperPrompt(options.recognitionHints), job) })
+                whisperPrompt(options.recognitionHints), job, options.hinglish) })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
@@ -192,18 +193,22 @@ internal object SpeechModel {
         return model.index(word) >= 0 && (model.capitals?.percent(word) ?: -1) < 0 && model.spellings?.of(word) == null
     }
 
-    private fun decodeStandard(app: Context, pcm: ShortArray, count: Int, language: String, translate: Boolean, prompt: String?, job: Long): String? {
-        val small = load(app)
+    private fun decodeStandard(app: Context, pcm: ShortArray, count: Int, language: String, translate: Boolean, prompt: String?,
+                               job: Long, hinglish: Boolean): String? {
+        val small = load(app, hinglish)
         ensurePool()
         decodeStarts()
         // whisper.cpp's timings belong to this decode only once one ran; with no model they are an earlier one's.
         if (handle != 0L) whisperRan = true
         var bytes = if (handle != 0L) Whisper.decode(handle, small, pcm, count, threads, language, translate, prompt, job) else null
-        // Unusable downloaded weights are removed and fall back to the bundled model.
+        // Unusable downloaded weights are removed and the dictation falls back to today's model: the bundled one, or for
+        // Hinglish the downloaded small one when it is there.
         if (bytes == null && small && abandoned != job) {
+            val failed = loaded
             unload()
-            ModelStore.small.delete(app)
-            if (open(app, null)) { whisperRan = true; bytes = Whisper.decode(handle, false, pcm, count, threads, language, translate, prompt, job) }
+            listOf(ModelStore.hinglish, ModelStore.small).firstOrNull { it.installed(app)?.absolutePath == failed }?.delete(app)
+            val downloaded = load(app)
+            if (handle != 0L) { whisperRan = true; bytes = Whisper.decode(handle, downloaded, pcm, count, threads, language, translate, prompt, job) }
         }
         return bytes?.decodeToString()?.trim()
     }
@@ -260,16 +265,20 @@ internal object SpeechModel {
 
     @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish() }
 
-    /** Returns whether the downloaded model is the one loaded. */
-    private fun load(app: Context): Boolean {
-        val installed = ModelStore.small.installed(app)?.absolutePath
+    /** Loads Labs › Hinglish dictation's model when [hinglish] and it is usable, else today's: the downloaded small model,
+     * else the bundled one. Returns whether a downloaded (small-sized) model is the one loaded. A file that fails its
+     * SHA-256 or won't load is deleted, so its row offers the download again. */
+    private fun load(app: Context, hinglish: Boolean = false): Boolean {
+        val store = if (hinglish && ModelStore.hinglish.installed(app) != null) ModelStore.hinglish else ModelStore.small
+        val installed = store.installed(app)?.absolutePath
         if (handle != 0L && loaded == (installed ?: "")) return installed != null
         unload(); freeEnglish()
-        val path = ModelStore.small.verified(app)?.absolutePath
+        val path = store.verified(app)?.absolutePath
         if (path != null) {
             if (open(app, path)) return true
-            ModelStore.small.delete(app)
+            store.delete(app)
         }
+        if (store === ModelStore.hinglish) return load(app)
         open(app, null)
         return false
     }
