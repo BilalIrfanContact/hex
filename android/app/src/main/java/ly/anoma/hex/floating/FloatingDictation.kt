@@ -36,8 +36,9 @@ internal class FloatingDictation(private val context: AccessibilityService, priv
             return
         }
         if (!capture.canStart) return
-        capture.start(speech.options(null))
+        // First, so a fix just made to the dictation before counts for this one, as the keyboard does. One read of the field.
         fixes.settle()
+        capture.start(speech.options(null))
     }
 
     /** The cursor moved in the focused field, or its input started. */
