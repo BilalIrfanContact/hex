@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -63,6 +64,20 @@ internal class ModelStore private constructor(private val name: String, private 
         val hinglish = ModelStore("indic-transcribe-flex", 891219552L, "917a1a74390e420d4711b581156e0b05ddba3195c7121227a8e00bd32307b508",
             "https://github.com/BilalIrfanContact/hex/releases/download/hinglish-flex-q4/indic-flex-Q4_K_M.gguf", "gguf",
             wifiFirst = true)
+
+        /** The first Hinglish dictation model's files (175 MB, or part of it), which no version of Hex reads any more. */
+        private const val RETIRED = "whisper-small-hinglish-"
+        /** Deletes what Hex downloaded for a model it no longer uses, and the person's mobile-data choice for it. */
+        fun deleteRetired(context: Context) {
+            deleteRetiredIn(context.noBackupFilesDir)
+            context.getSharedPreferences("models", Context.MODE_PRIVATE).let { choices ->
+                val choice = RETIRED.dropLast(1) + ".mobileData"
+                if (choice in choices) choices.edit { remove(choice) }
+            }
+        }
+        internal fun deleteRetiredIn(dir: File) {
+            dir.listFiles { file -> file.name.startsWith(RETIRED) }?.forEach(File::delete)
+        }
     }
 
     enum class Problem { Connection, Server, Space }

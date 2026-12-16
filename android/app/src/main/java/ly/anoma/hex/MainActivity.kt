@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
         ModelStore.small.refresh(this)
         ModelStore.english.refresh(this)
         ModelStore.hinglish.refresh(this)
+        ModelStore.deleteRetired(this)
         setContent {
             HexTheme {
                 BackHandler(page == 2) { go(1) }

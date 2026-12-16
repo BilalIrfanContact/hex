@@ -51,6 +51,16 @@ class ModelStoreTest {
         assertFalse(store.downloading)
     }
 
+    @Test fun theFirstHinglishModelsFilesAreDeletedAndNoOthers() {
+        val dir = createTempDirectory().toFile()
+        val old = listOf("whisper-small-hinglish-51b03b72.bin", "whisper-small-hinglish-51b03b72.part").map { File(dir, it) }
+        val kept = listOf(ModelStore.small, ModelStore.english, ModelStore.hinglish).map { File(dir, it.fileName) }
+        (old + kept).forEach { it.writeBytes(byteArrayOf(1)) }
+        ModelStore.deleteRetiredIn(dir)
+        assertTrue(old.none(File::exists))
+        assertTrue(kept.all(File::exists))
+    }
+
     @Test fun aDownloadIsRedirectedOnlyWithinTheHostsThatServeModels() {
         for (host in listOf("huggingface.co", "us.cdn.hf.co", "github.com", "release-assets.githubusercontent.com"))
             assertTrue(host, hostsModels(host))
