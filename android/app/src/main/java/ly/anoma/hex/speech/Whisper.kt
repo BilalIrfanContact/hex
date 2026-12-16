@@ -23,6 +23,8 @@ internal interface Recognizer {
     /** Hears in [audio], the first seconds of speech in a dictation still recording, whether it is English, for Labs ›
      * Hinglish dictation. Returns at once. */
     fun listen(audio: ShortArray, job: Long) {}
+    /** What [listen] heard so far of [job], which still records: whether it is English, or null while it listens. */
+    fun hearsEnglish(job: Long): Boolean? = false
     /** [job] stopped recording: ends [listen] at once, answered or not. Whether it heard English. */
     fun heardEnglish(job: Long): Boolean = false
     /** [job] names this decode, so [abort] can stop it. */
@@ -47,6 +49,7 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
             decoded.choice?.takeIf { it.probabilities != null }?.language)
     }
     override fun listen(audio: ShortArray, job: Long) = HinglishLanguage.listen(app, audio, job)
+    override fun hearsEnglish(job: Long) = HinglishLanguage.answer(job)
     override fun heardEnglish(job: Long) = HinglishLanguage.stop(job)
     override fun abort(job: Long) = SpeechModel.abort(job)
     override fun spent(job: Long) = SpeechModel.spent(job)

@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.MutableStateFlow
+import ly.anoma.hex.BuildConfig
 
 internal enum class SpeechPhase { Idle, Opening, Listening, Transcribing }
 
@@ -36,6 +37,10 @@ internal const val SPEECH_TAIL_MS = 500
 internal fun speechSpan(first: Int, last: Int, count: Int, rate: Int = 16_000): IntRange =
     if (first < 0) 0 until count
     else maxOf(0, first - rate * SPEECH_LEAD_MS / 1000) until minOf(count, last + rate * SPEECH_TAIL_MS / 1000)
+
+/** [range] of [pcm], at least 1.1 s: zeros after it. */
+internal fun padded(pcm: ShortArray, range: IntRange, rate: Int = 16_000): ShortArray =
+    ShortArray(maxOf(range.count(), rate + rate / 10)).also { pcm.copyInto(it, 0, range.first, range.last + 1) }
 
 /** What [HinglishLanguage] hears of a recording [count] samples long so far, its speech starting at [first] (-1 for none):
  * from [SPEECH_LEAD_MS] before that to [HinglishLanguage.SAMPLES] after it. Null until all of it is recorded. */
@@ -124,7 +129,8 @@ internal fun modelAtTick(tick: Long, prepared: Long, prepareLoaded: Boolean, dec
 
 /** The last dictation that reached a speech model, for Labs › Diagnostics: durations only, never what was said or typed.
  * Times are ms after ✓ (after recording stopped when it stopped at 1 minute, [tick] false); [insertedMs] is null
- * when no text went in. [timings] are whisper.cpp's (Whisper.timings; null when today's model didn't run, since the
+ * when no text went in. A Hinglish dictation's decode is that of its last stretch, which ends before ✓ when its text was
+ * ready by then ([EarlyText]). [timings] are whisper.cpp's (Whisper.timings; null when today's model didn't run, since the
  * faster model gives no split), [cpuMs] the process's processor time during the decode (-1: unreadable), [ran] the
  * model that wrote the text, [threads] the threads it ran on (0: not known) and [choice] the language Labs › Automatic
  * listens for the language chose (null with the lab off). */
@@ -158,6 +164,8 @@ internal class MicCapture(
         @Volatile var cancelled = false
         /** The keyboard's field went away: its notes aren't shown in the next one. */
         var left = false
+        /** Labs › Hinglish dictation: the text, written while this records. */
+        @Volatile var early: EarlyText? = null
         var done = false
         var note: String? = null
         var text: String? = null
@@ -241,7 +249,7 @@ internal class MicCapture(
         if (ticket != null) {
             // Like the stop sound, only once the start sound has played.
             if (ticket.sounds && ticket.startSounded) DictationSounds.play(SoundCue.Cancel)
-            ticket.cancelled = true
+            discard(ticket)
             active = null
             publish(current())
         } else cancel(sound = true)
@@ -261,13 +269,16 @@ internal class MicCapture(
         // A recording counts once its start sound played, like the stop sound; a transcribing one already sounded both.
         val discarded = active?.takeIf { it.startSounded } ?: queue.firstOrNull()
         if (sound && discarded?.sounds == true) DictationSounds.play(SoundCue.Cancel)
-        active?.cancelled = true
+        active?.let(::discard)
         active = null
-        queue.forEach { it.cancelled = true }
+        queue.forEach(::discard)
         queue.clear()
-        decoding?.takeIf { it.cancelled }?.let { recognizer.abort(it.job) }
+        decoding?.takeIf { it.cancelled && it.early == null }?.let { recognizer.abort(it.job) }
         publish(SpeechPhase.Idle)
     }
+
+    /** Cancelled first, so a recording that sees it starts nothing more. */
+    private fun discard(ticket: Ticket) { ticket.cancelled = true; ticket.early?.cancel() }
 
     fun close() { cancel(); recorder.shutdownNow(); transcriber.shutdownNow() }
 
@@ -285,6 +296,8 @@ internal class MicCapture(
     /** A dictation ends: recording stopped with nothing to transcribe, or its text is ready. */
     private fun complete(ticket: Ticket, note: String? = null, text: String? = null, heard: String? = null,
                          written: SpeechOptions? = null, failed: Boolean = false) = main.post {
+        // Nothing to write after all (a muted microphone, no speech) or all of it written.
+        ticket.early?.cancel()
         if (active === ticket) active = null
         if (ticket.cancelled) { publish(current()); return@post }
         ticket.done = true; ticket.note = note; ticket.text = text; ticket.heard = heard; ticket.written = written
@@ -336,8 +349,9 @@ internal class MicCapture(
             if (inserted != 0L) ms(inserted) else null, spent.cpuMs, spent.timings, spent.ran, spent.threads, spent.choice)
     }
 
-    /** Recording stopped with audio to transcribe: queue it behind earlier dictations. [note] goes with its text. */
-    private fun transcribe(ticket: Ticket, pcm: ShortArray, count: Int, note: String?) = main.post {
+    /** Recording stopped with audio to transcribe, which [decode] does: queue it behind earlier dictations. [note] goes
+     * with its text. */
+    private fun transcribe(ticket: Ticket, note: String?, decode: () -> Heard) = main.post {
         if (active === ticket) active = null
         if (ticket.cancelled) { publish(current()); return@post }
         queue.addLast(ticket)
@@ -347,8 +361,8 @@ internal class MicCapture(
             decoding = ticket
             try {
                 if (ticket.cancelled) return@execute
-                val heard = recognizer.decode(pcm, count, ticket.options, ticket.job)
-                ticket.spent = recognizer.spent(ticket.job)
+                val heard = decode()
+                ticket.spent = ticket.early?.spent ?: recognizer.spent(ticket.job)
                 if (ticket.cancelled) return@execute
                 // Labs › Automatic listens for the language: formatted and inserted in the language it was written in.
                 val options = heard.spoken?.let(ticket.options::writtenIn) ?: ticket.options
@@ -365,6 +379,14 @@ internal class MicCapture(
                 decoding = null
             }
         }
+    }
+
+    /** Debug builds: how long after ✓ a Hinglish dictation's text was there, and how much of it was written before. */
+    private fun logReady(ticket: Ticket, ready: EarlyText.Ready, stretches: Int) {
+        if (!BuildConfig.DEBUG) return
+        val from = if (ticket.tickAt != 0L) ticket.tickAt else ticket.stoppedAt
+        Log.d(LOG_TAG, "Hinglish text ${(System.nanoTime() - from) / 1_000_000} ms after the tap, ready early: " +
+            "${ready.name.lowercase()}, in $stretches stretches")
     }
 
     // Transient exclusive audio focus pauses/ducks media while listening, VOICE_RECOGNITION selects Android's
@@ -398,6 +420,8 @@ internal class MicCapture(
         var count = 0
         var voiced = 0
         val edges = SpeechEdges(rate)
+        val early = if (ticket.options.hinglish) EarlyText(pcm, recognizer, transcriber, jobs::incrementAndGet) else null
+        ticket.early = early
         var lastUpdate = 0L
         var recordingStarted = 0L
         val silence = Silenced(rate)
@@ -467,6 +491,11 @@ internal class MicCapture(
                     listening = true
                     recognizer.listen(pcm.copyOfRange(it.first, it.last + 1), ticket.job)
                 }
+                early?.block(count - n, n, rms, edges.first, when (if (listening) recognizer.hearsEnglish(ticket.job) else false) {
+                    null -> null
+                    true -> ticket.options.copy(hinglishEnglish = true)
+                    false -> ticket.options
+                })
                 val end = ticket.end
                 if (end != null) {
                     if (!spoke && edges.first >= 0) {
@@ -514,12 +543,16 @@ internal class MicCapture(
             complete(ticket, "No speech heard")
             return
         }
+        val note = if (count == pcm.size) "Stopped at 1 minute" else null
+        if (early != null) {
+            val ready = early.stop(span, ticket.options)
+            ticket.kept = early.kept
+            transcribe(ticket, note) { early.text().also { logReady(ticket, ready, early.count) } }
+            return
+        }
         // Whisper hears the speech and its margins, at least 1.1 s (zeros after it, as before).
-        val kept = span.last + 1 - span.first
-        ticket.kept = kept
-        val padded = maxOf(kept, rate + rate / 10)
-        val trimmed = ShortArray(padded)
-        pcm.copyInto(trimmed, 0, span.first, span.last + 1)
-        transcribe(ticket, trimmed, padded, if (count == pcm.size) "Stopped at 1 minute" else null)
+        ticket.kept = span.count()
+        val trimmed = padded(pcm, span)
+        transcribe(ticket, note) { recognizer.decode(trimmed, trimmed.size, ticket.options, ticket.job) }
     }
 }
