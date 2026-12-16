@@ -33,6 +33,11 @@ private fun unmetered(capabilities: NetworkCapabilities) = capabilities.hasCapab
  * no network at all it goes ahead and fails as before, saying there's no connection. */
 internal fun waitsForWifi(mobileDataChosen: Boolean, unmetered: Boolean?) = !mobileDataChosen && unmetered == false
 
+/** The only hosts a model download may go to, its redirects included: Hugging Face and its delivery network, and GitHub's
+ * releases, which redirect to a signed address that lasts minutes. A resumed download asks the first address again. */
+internal fun hostsModels(host: String) = host == "huggingface.co" || host.endsWith(".cdn.hf.co") || host == "cas-bridge.xethub.hf.co" ||
+    host == "github.com" || host == "release-assets.githubusercontent.com" || host == "objects.githubusercontent.com"
+
 /** A Hex screen in front of another app that must make no network request: a model download in progress does not
  * resume while it shows (Labs › Dictate from Quick Settings' sheet). */
 internal interface OfflineScreen
@@ -303,7 +308,7 @@ internal class ModelStore private constructor(private val name: String, private 
         repeat(6) {
             val host = target.host.lowercase(java.util.Locale.ROOT)
             if (target.protocol != "https" || target.userInfo != null || target.port !in listOf(-1, 443) ||
-                !(host == "huggingface.co" || host.endsWith(".cdn.hf.co") || host == "cas-bridge.xethub.hf.co")) throw Failure(Problem.Server)
+                !hostsModels(host)) throw Failure(Problem.Server)
             val http = target.openConnection() as HttpsURLConnection
             try {
                 http.instanceFollowRedirects = false

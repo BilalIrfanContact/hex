@@ -50,4 +50,11 @@ class ModelStoreTest {
         assertEquals(ModelStore.State.Available, store.state.value)
         assertFalse(store.downloading)
     }
+
+    @Test fun aDownloadIsRedirectedOnlyWithinTheHostsThatServeModels() {
+        for (host in listOf("huggingface.co", "us.cdn.hf.co", "github.com", "release-assets.githubusercontent.com"))
+            assertTrue(host, hostsModels(host))
+        for (host in listOf("github.com.example.org", "raw.githubusercontent.com", "evilcdn.hf.co", "example.org"))
+            assertFalse(host, hostsModels(host))
+    }
 }
