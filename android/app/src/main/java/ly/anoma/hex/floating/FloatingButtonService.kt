@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import androidx.core.content.edit
+import ly.anoma.hex.speech.SpeechModel
 import ly.anoma.hex.speech.SpeechPhase
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -71,6 +72,13 @@ class FloatingButtonService : AccessibilityService() {
         super.onConfigurationChanged(newConfig)
         main.removeCallbacks(update)
         main.postDelayed(update, SETTLE_MS)
+    }
+
+    /** Gives the speech model back when memory is short or nothing of Hex shows, as the keyboard does (HexKeyboard): with
+     * another keyboard in use, Android tells only this service. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) SpeechModel.releaseSoon()
     }
 
     override fun onDestroy() {
