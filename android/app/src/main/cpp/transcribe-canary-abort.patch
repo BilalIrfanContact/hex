@@ -1,0 +1,32 @@
+--- a/src/arch/canary/model.cpp
++++ b/src/arch/canary/model.cpp
+@@ -961,7 +961,28 @@
+     transcribe::configure_sched_n_threads(cc->sched, cc->n_threads);
+ 
+     const int64_t t_enc_start = ggml_time_us();
+-    if (const ggml_status gs = ggml_backend_sched_graph_compute(cc->sched, eb.graph); gs != GGML_STATUS_SUCCESS) {
++    // Hex for Android: the caller's abort callback also stops the encoder, at its next graph node. The backends are the
++    // model's, so it is taken off them again.
++    auto set_graph_abort = [&](ggml_abort_callback cb, void * data) {
++        for (int i = 0; i < ggml_backend_sched_get_n_backends(cc->sched); ++i) {
++            ggml_backend_t     be  = ggml_backend_sched_get_backend(cc->sched, i);
++            ggml_backend_dev_t dev = ggml_backend_get_device(be);
++            ggml_backend_reg_t reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++            auto *             fn  = reg ? reinterpret_cast<ggml_backend_set_abort_callback_t>(
++                                               ggml_backend_reg_get_proc_address(reg, "ggml_backend_set_abort_callback")) :
++                                           nullptr;
++            if (fn != nullptr) {
++                fn(be, cb, data);
++            }
++        }
++    };
++    set_graph_abort(cc->abort_cb, cc->abort_userdata);
++    const ggml_status gs = ggml_backend_sched_graph_compute(cc->sched, eb.graph);
++    set_graph_abort(nullptr, nullptr);
++    if (gs == GGML_STATUS_ABORTED && cc->poll_abort()) {
++        return TRANSCRIBE_ERR_ABORTED;
++    }
++    if (gs != GGML_STATUS_SUCCESS) {
+         log_msg(TRANSCRIBE_LOG_LEVEL_ERROR, "canary run: encoder compute failed (%d)", static_cast<int>(gs));
+         return TRANSCRIBE_ERR_BACKEND;
+     }
