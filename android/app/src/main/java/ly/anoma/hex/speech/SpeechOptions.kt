@@ -129,7 +129,7 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val vocabulary: List<String> = emptyList(), val fastEnglish: Boolean = false,
                                    /** Labs › Learn from my fixes' active fixes, applied to the raw transcript. */
                                    val fixes: List<DictationFix> = emptyList(),
-                                   /** Whether the lab was on when the dictation started; its tracking is keyboard-only. */
+                                   /** Whether the lab was on when the dictation started: only then are its fixes followed. */
                                    val learnFixes: Boolean = false,
                                    /** What the recognizers hear: [vocabulary] unless the lab adds learned words.
                                     * Never used as forced spellings. */
