@@ -44,8 +44,9 @@ add_custom_command(TARGET hexspeech POST_BUILD VERBATIM
 
 # transcribe.cpp at the commit desktop Hex pins, for the Labs models whisper.cpp can't run. It vendors its own ggml, which
 # builds whisper.cpp's targets' names, so it is a separate CMake build. The same patch keeps ggml_abort in process;
-# transcribe-one-family.patch leaves only HEX_FAMILY in its model registry, so the linker drops the other families. Either
-# failing to apply fails the build.
+# transcribe-one-family.patch leaves only HEX_FAMILY in its model registry, so the linker drops the other families; and
+# transcribe-canary-roman.patch is handy-computer/transcribe.cpp#245 (commit 0dc64924) without its converter: Roman-script
+# output from the Hinglish model. One failing to apply fails the build.
 include(ExternalProject)
 ExternalProject_Add(transcribe_source
     URL https://codeload.github.com/anomalyco/transcribe.cpp/tar.gz/60bed89dab84f7c1fddc3a17ad7fa8a27ddfba19
@@ -54,6 +55,7 @@ ExternalProject_Add(transcribe_source
     DOWNLOAD_EXTRACT_TIMESTAMP ON
     PATCH_COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/ggml-no-debugger.patch
         COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-one-family.patch
+        COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-canary-roman.patch
     CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 ExternalProject_Get_Property(transcribe_source SOURCE_DIR)
 set(TRANSCRIBE_SOURCE ${SOURCE_DIR})
