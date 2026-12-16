@@ -5,10 +5,10 @@ import ly.anoma.hex.speech.DictationEdits
 import ly.anoma.hex.speech.DictationText
 
 /** Follows a dictation Hex inserted for a minute and reports what became of it, holding its text only in memory.
- * iPhone Hex's DictationEditTracker over [KeyboardTextTarget]: the dictation is found again by ~32-character
+ * iPhone Hex's DictationEditTracker over [TextAround]: the dictation is found again by ~32-character
  * anchors, never by position. A span that was never seen in place reports nothing. */
 internal class DictationTracker(
-    private val target: KeyboardTextTarget,
+    private val target: TextAround,
     private val now: () -> Long,
     private val onResult: (DictationEdit) -> Unit,
 ) {

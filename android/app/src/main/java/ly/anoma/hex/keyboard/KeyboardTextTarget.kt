@@ -2,12 +2,17 @@ package ly.anoma.hex.keyboard
 
 import android.inputmethodservice.InputMethodService
 
-/** Everything the keyboard engine may read from or do to the editor. The IME passes its live
- * InputConnection; a test can pass a fake. Each call reaches the field focused at that moment. */
-internal interface KeyboardTextTarget {
-    val connected: Boolean
+/** The text around a field's cursor: all that following a dictation needs ([DictationTracker]). Null when it can't be
+ * read; shorter than [length] only where the field starts or ends. */
+internal interface TextAround {
     fun before(length: Int): String?
     fun after(length: Int): String?
+}
+
+/** Everything the keyboard engine may read from or do to the editor. The IME passes its live
+ * InputConnection; a test can pass a fake. Each call reaches the field focused at that moment. */
+internal interface KeyboardTextTarget : TextAround {
+    val connected: Boolean
     fun selected(): String?
     fun capsMode(mask: Int): Int
     fun commit(text: String): Boolean
