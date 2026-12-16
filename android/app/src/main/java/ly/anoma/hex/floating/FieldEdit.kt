@@ -28,6 +28,6 @@ fun dictationEdit(text: String, start: Int, end: Int, words: String, language: S
 }
 
 /** [start]..[end] in order and within [text]; unknown (-1) is the end. */
-private fun selection(text: String, start: Int, end: Int) =
+internal fun selection(text: String, start: Int, end: Int) =
     if (start < 0 || end < 0) text.length to text.length
     else minOf(start, end).coerceAtMost(text.length) to maxOf(start, end).coerceAtMost(text.length)

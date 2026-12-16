@@ -48,9 +48,9 @@ internal class FloatingDictation(private val context: AccessibilityService, priv
      * it (some browser and banking fields), it is lost for now and the toast says dictation can't go there. */
     private fun insert(text: String, options: SpeechOptions) {
         val field = context.focusedEditable()
-        val inserted = field != null && context.insertAtCursor(field, text, if (options.translate) "en" else options.spoken.code)
-        Log.i(TAG, if (field == null) "no field" else if (inserted) "inserted" else "refused")
-        if (!inserted) say(context.getString(R.string.voice_only_unavailable))
+        val result = field?.let { context.insertAtCursor(it, text, if (options.translate) "en" else options.spoken.code) }
+        Log.i(TAG, when (result) { null -> "no field"; Insertion.Refused -> "refused"; else -> "inserted" })
+        if (result == null || result == Insertion.Refused) say(context.getString(R.string.voice_only_unavailable))
     }
 
     private fun say(note: String) = Toast.makeText(context, note, Toast.LENGTH_SHORT).show()
