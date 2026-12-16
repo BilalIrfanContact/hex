@@ -58,10 +58,10 @@ internal class ModelStore private constructor(private val name: String, private 
         val english = ModelStore("parakeet-tdt_ctc-110m", 135373280L, "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
             "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/1c3f0d5378fdd358905cc410a93ed9e64f52d170/parakeet-tdt_ctc-110m-Q8_0.gguf",
             "gguf", wifiFirst = true)
-        /** Labs › Hinglish dictation: a Whisper small fine-tuned to write Hindi and English speech as Roman-script
-         * Hinglish (altslate/whisper-small-hinglish, Apache-2.0), decoded as English. */
-        val hinglish = ModelStore("whisper-small-hinglish", 175209680L, "51b03b728717ab8329cab858f5c2b01cd4f24917659eef1c7fec65471b5d86f3",
-            "https://huggingface.co/altslate/whisper-small-hinglish/resolve/43dc207c15d541270444e22cc94d19b0fed5d74c/ggml-q5_0.bin", "bin",
+        /** Labs › Hinglish dictation: Bodhan AI / AI4Bharat's Indic-Transcribe-Flex, quantized to Q4_K_M; it writes Hindi
+         * and English speech in Roman script (licence: assets/licenses/indic-transcribe-flex-LICENSE.md). */
+        val hinglish = ModelStore("indic-transcribe-flex", 891219552L, "917a1a74390e420d4711b581156e0b05ddba3195c7121227a8e00bd32307b508",
+            "https://github.com/BilalIrfanContact/hex/releases/download/hinglish-flex-q4/indic-flex-Q4_K_M.gguf", "gguf",
             wifiFirst = true)
     }
 

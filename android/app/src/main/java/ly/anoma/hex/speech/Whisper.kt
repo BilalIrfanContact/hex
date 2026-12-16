@@ -114,7 +114,10 @@ internal object SpeechModel {
 
     @Synchronized fun prepare(app: Context, engine: Engine, hinglish: Boolean = false): Boolean {
         val before = opened
-        if (engine == Engine.Standard || openEnglish(app) != null) { load(app, hinglish); ensurePool() }
+        when {
+            engine == Engine.Hinglish -> openHinglish(app)
+            engine == Engine.Standard || openEnglish(app) != null -> { load(app, hinglish); ensurePool() }
+        }
         keep()
         return opened != before
     }
@@ -144,7 +147,8 @@ internal object SpeechModel {
         val decoded = transcribe(engineFor(options), pcm, count, { abandoned == job },
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
-                whisperPrompt(options.recognitionHints), job, options.hinglish) })
+                whisperPrompt(options.recognitionHints), job, options.hinglish) },
+            hinglish = { audio, n -> if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, job) { abandoned == job } } else null })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
@@ -258,12 +262,12 @@ internal object SpeechModel {
 
     /** Ends [job]'s decode at whisper.cpp's next check (after an encoder pass or a token). Not under the lock,
      * which that decode holds. */
-    fun abort(job: Long) { abandoned = job; Whisper.abort(job); if (englishUsed) Parakeet.abort(job) }
+    fun abort(job: Long) { abandoned = job; Whisper.abort(job); if (englishUsed) Parakeet.abort(job); HinglishModel.abort(job) }
 
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
 
-    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish() }
+    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish(); HinglishModel.free() }
 
     /** Loads Labs › Hinglish dictation's model when [hinglish] and it is usable, else today's: the downloaded small model,
      * else the bundled one. Returns whether a downloaded (small-sized) model is the one loaded. A file that fails its
@@ -272,7 +276,7 @@ internal object SpeechModel {
         val store = if (hinglish && ModelStore.hinglish.installed(app) != null) ModelStore.hinglish else ModelStore.small
         val installed = store.installed(app)?.absolutePath
         if (handle != 0L && loaded == (installed ?: "")) return installed != null
-        unload(); freeEnglish()
+        unload(); freeEnglish(); HinglishModel.free()
         val path = store.verified(app)?.absolutePath
         if (path != null) {
             if (open(app, path)) return true
@@ -301,7 +305,7 @@ internal object SpeechModel {
         if (english != 0L) return null
         val file = ModelStore.english.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
         if (shortOfMemory(app)) return EnglishResult.Unavailable(Unready.LowMemory)
-        unload()
+        unload(); HinglishModel.free()
         val loadedSession = try {
             Parakeet.load(file.absolutePath, threads, 0)
         } catch (_: UnsatisfiedLinkError) {
@@ -314,6 +318,13 @@ internal object SpeechModel {
         english = loadedSession
         englishUsed = true
         return null
+    }
+
+    /** Opens Labs › Hinglish dictation's model, freeing the others first: whether it is ready. */
+    private fun openHinglish(app: Context): Boolean {
+        if (HinglishModel.loaded) return true
+        unload(); freeEnglish()
+        return HinglishModel.open(app, threads, poolMask).also { if (it) opened++ }
     }
 
     private fun freeEnglish() { if (english != 0L) Parakeet.free(english); english = 0L }

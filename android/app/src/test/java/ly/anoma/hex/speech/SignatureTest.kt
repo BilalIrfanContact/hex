@@ -111,7 +111,7 @@ class FastEnglishRoutingTest {
         fun run(engine: Engine, pcm: ShortArray, count: Int = pcm.size, abandoned: Boolean = false) =
             transcribe(engine, pcm, count, { abandoned },
                 { audio, n -> englishGot += audio to n; english },
-                { audio, n -> standardGot += audio to n; standard })
+                { audio, n -> standardGot += audio to n; standard }, { _, _ -> error("Hinglish dictation ran") })
     }
 
     @Test fun englishWithTheSwitchOnUsesTheFasterModel() {

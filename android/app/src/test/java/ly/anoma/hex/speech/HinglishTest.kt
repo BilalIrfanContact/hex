@@ -17,10 +17,18 @@ class HinglishTest {
         assertEquals(DictationLanguage.English, hinglish.spoken)
         assertFalse(hinglish.translate)
         assertEquals(listOf(DictationLanguage.English), hinglish.languages)
-        // Today's Whisper path runs it (never the faster English model), and Word replacements still apply.
-        assertEquals(Engine.Standard, engineFor(hinglish))
+        // Its own model runs it, never the faster English one, and Word replacements still apply.
+        assertEquals(Engine.Hinglish, engineFor(hinglish))
         assertEquals(translatedAutomatic.replacements, hinglish.replacements)
         assertEquals(Style.Polished, hinglish.style)
+    }
+
+    @Test fun aHinglishDictationThatFailsIsNotWrittenByAnotherModel() {
+        val pcm = ShortArray(16_000)
+        fun run(heard: String?) = transcribe(Engine.Hinglish, pcm, pcm.size, { false },
+            { _, _ -> error("the faster model ran") }, { _, _ -> error("today's model ran") }, { _, _ -> heard })
+        assertEquals(Decoded("kal milte hain", RanOn.Hinglish), run("kal milte hain"))
+        assertEquals(Decoded(null, RanOn.Hinglish), run(null))
     }
 
     @Test fun aHinglishDictationIsNeverTimedForPickingTheEnglishModel() {

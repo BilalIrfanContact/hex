@@ -1,19 +1,23 @@
 package ly.anoma.hex.speech
 
-/** The model a dictation runs on: today's ([Standard]) or Labs › Faster English dictation's ([English]). */
-internal enum class Engine { Standard, English }
+/** The model a dictation runs on: today's ([Standard]), Labs › Faster English dictation's ([English]) or Labs › Hinglish
+ * dictation's ([Hinglish]). */
+internal enum class Engine { Standard, English, Hinglish }
 
 /** Faster English dictation takes English, and only English, decided from the options captured when the dictation
  * started, so changing the language before it finishes doesn't move it. Paste in English (translating Spanish) stays
  * with today's model: the faster one only writes the English it hears. So does Automatic choosing among several
- * languages (Labs › Automatic listens for the language): which one was spoken is known only once today's model heard it. */
-internal fun engineFor(options: SpeechOptions): Engine =
-    if (options.fastEnglish && options.spoken == DictationLanguage.English && !options.translate && options.candidates.size <= 1)
-        Engine.English else Engine.Standard
+ * languages (Labs › Automatic listens for the language): which one was spoken is known only once today's model heard it.
+ * Hinglish dictation takes every one ([inHinglish]). */
+internal fun engineFor(options: SpeechOptions): Engine = when {
+    options.hinglish -> Engine.Hinglish
+    options.fastEnglish && options.spoken == DictationLanguage.English && !options.translate && options.candidates.size <= 1 -> Engine.English
+    else -> Engine.Standard
+}
 
 /** Labs › Hinglish dictation, its model downloaded: every dictation goes to that model whatever the language, Paste in
  * English, Labs › Automatic listens for the language or Faster English dictation say. It writes Hindi and English speech
- * as Roman-script Hinglish when decoded as English, so the text is formatted and inserted as English too. */
+ * in Roman script, so the text is formatted and inserted as English. */
 internal fun SpeechOptions.inHinglish() =
     copy(spoken = DictationLanguage.English, translate = false, candidates = emptyList(), fastEnglish = false, hinglish = true)
 
@@ -29,9 +33,9 @@ internal sealed interface EnglishResult {
     data object Failed : EnglishResult
 }
 
-/** The model that wrote a dictation, for Labs › Diagnostics' last dictation: today's, the faster one, or today's after the
- * faster one couldn't run ([Unready] says why) or failed. */
-internal enum class RanOn { Standard, Faster, NoFile, LowMemory, LoadFailed, FasterFailed }
+/** The model that wrote a dictation, for Labs › Diagnostics' last dictation: today's, the faster one, Hinglish dictation's,
+ * or today's after the faster one couldn't run ([Unready] says why) or failed. */
+internal enum class RanOn { Standard, Faster, Hinglish, NoFile, LowMemory, LoadFailed, FasterFailed }
 
 /** What Labs › Automatic listens for the language chose for a dictation among [candidates] (the keyboard's language first):
  * the one it was written in ([chosen], an index), each candidate's probability among them and the choice's microseconds.
@@ -49,10 +53,13 @@ internal data class Decoded(val text: String?, val ran: RanOn = RanOn.Standard, 
 }
 
 /** Runs the faster model on [pcm] when [engine] says so. When it can't, or it fails, the same audio goes to today's
- * model, so nothing said is lost; only a dictation the person discarded ([abandoned]) is not tried again. */
+ * model, so nothing said is lost; only a dictation the person discarded ([abandoned]) is not tried again. Hinglish dictation's is
+ * never tried on today's, which can't write it: the person is told it failed. */
 internal fun transcribe(engine: Engine, pcm: ShortArray, count: Int, abandoned: () -> Boolean,
-                        english: (ShortArray, Int) -> EnglishResult, standard: (ShortArray, Int) -> String?): Decoded {
+                        english: (ShortArray, Int) -> EnglishResult, standard: (ShortArray, Int) -> String?,
+                        hinglish: (ShortArray, Int) -> String?): Decoded {
     if (engine == Engine.Standard) return Decoded(standard(pcm, count))
+    if (engine == Engine.Hinglish) return Decoded(hinglish(pcm, count), RanOn.Hinglish)
     return when (val result = english(pcm, count)) {
         is EnglishResult.Text -> Decoded(result.text, RanOn.Faster)
         is EnglishResult.Unavailable -> Decoded(standard(pcm, count), when (result.why) {
