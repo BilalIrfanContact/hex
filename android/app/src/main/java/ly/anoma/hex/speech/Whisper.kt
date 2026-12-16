@@ -20,6 +20,11 @@ internal interface Recognizer {
     /** Loads the model [options] dictate with ahead of a dictation, while it records (on the transcription thread).
      * Returns whether it read a model, false when the one it needs was already loaded. */
     fun prepare(options: SpeechOptions): Boolean = false
+    /** Hears in [audio], the first seconds of speech in a dictation still recording, whether it is English, for Labs ›
+     * Hinglish dictation. Returns at once. */
+    fun listen(audio: ShortArray, job: Long) {}
+    /** [job] stopped recording: ends [listen] at once, answered or not. Whether it heard English. */
+    fun heardEnglish(job: Long): Boolean = false
     /** [job] names this decode, so [abort] can stop it. */
     fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long = 0): Heard
     /** Stops [job]'s decode, from any thread, if it is running: the person discarded it. */
@@ -41,6 +46,8 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
             decoded.choice?.takeIf { it.probabilities != null }?.language)
     }
+    override fun listen(audio: ShortArray, job: Long) = HinglishLanguage.listen(app, audio, job)
+    override fun heardEnglish(job: Long) = HinglishLanguage.stop(job)
     override fun abort(job: Long) = SpeechModel.abort(job)
     override fun spent(job: Long) = SpeechModel.spent(job)
     override fun timed(times: DictationTimes, options: SpeechOptions) = ModelChoiceStore(app).dictated(times, options)
@@ -58,7 +65,8 @@ internal class LocalSpeech(private val app: Context) : Recognizer {
  * starts (the downloaded model, else the bundled one, Labs › Faster English dictation's for English, or Labs › Hinglish
  * dictation's for every dictation while it is on and downloaded),
  * stays loaded between dictations and is freed after [KEEP_MS] without one, or when Android asks for
- * memory. Nothing runs while it waits. Loading one model frees the other. */
+ * memory. Nothing runs while it waits. Loading one model frees the other.
+ * [HinglishLanguage] alone opens another, for the moment it listens. */
 internal object SpeechModel {
     private const val KEEP_MS = 120_000L
     private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "Hex speech model").apply { isDaemon = true } }
@@ -148,7 +156,10 @@ internal object SpeechModel {
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                 whisperPrompt(options.recognitionHints), job) },
-            hinglish = { audio, n -> if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, HinglishModel.HINGLISH, job) { abandoned == job } } else null })
+            hinglish = { audio, n ->
+                val language = if (options.hinglishEnglish) HinglishModel.ENGLISH else HinglishModel.HINGLISH
+                if (openHinglish(app)) { decodeStarts(); HinglishModel.decode(audio, n, language, job) { abandoned == job } } else null
+            })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }

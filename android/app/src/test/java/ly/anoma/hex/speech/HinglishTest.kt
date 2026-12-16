@@ -23,6 +23,15 @@ class HinglishTest {
         assertEquals(Style.Polished, hinglish.style)
     }
 
+    @Test fun englishWrittenWithMarksAndDigitsKeepsThem() {
+        val options = SpeechOptions(Style.Polished, DictationLanguage.English, clean = true, translate = false, formatLists = true,
+            spokenPunctuation = true).inHinglish()
+        for ((heard, written) in listOf(
+            "Can you send it before 5 o'clock? it s due on 20th of January." to "Can you send it before 5 o'clock? It's due on 20th of January.",
+            "let s meet at 3:30, the total is 18,500" to "Let's meet at 3:30, the total is 18,500.",
+        )) assertEquals(written, SpokenText.format(SplitContractions.joined(heard), options))
+    }
+
     @Test fun aHinglishDictationThatFailsIsNotWrittenByAnotherModel() {
         val pcm = ShortArray(16_000)
         fun run(heard: String?) = transcribe(Engine.Hinglish, pcm, pcm.size, { false },

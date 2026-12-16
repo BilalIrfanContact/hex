@@ -140,7 +140,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
                                    val candidates: List<DictationLanguage> = emptyList(),
                                    /** Labs › Hinglish dictation with its model downloaded ([inHinglish]): that model writes it. */
-                                   val hinglish: Boolean = false) {
+                                   val hinglish: Boolean = false,
+                                   /** [hinglish], and the dictation was heard to be English while it recorded ([HinglishLanguage]). */
+                                   val hinglishEnglish: Boolean = false) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it

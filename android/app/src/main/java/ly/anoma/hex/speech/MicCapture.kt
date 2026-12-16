@@ -37,6 +37,12 @@ internal fun speechSpan(first: Int, last: Int, count: Int, rate: Int = 16_000): 
     if (first < 0) 0 until count
     else maxOf(0, first - rate * SPEECH_LEAD_MS / 1000) until minOf(count, last + rate * SPEECH_TAIL_MS / 1000)
 
+/** What [HinglishLanguage] hears of a recording [count] samples long so far, its speech starting at [first] (-1 for none):
+ * from [SPEECH_LEAD_MS] before that to [HinglishLanguage.SAMPLES] after it. Null until all of it is recorded. */
+internal fun firstSpeech(first: Int, count: Int, rate: Int = 16_000): IntRange? =
+    if (first < 0 || count < first + HinglishLanguage.SAMPLES) null
+    else maxOf(0, first - rate * SPEECH_LEAD_MS / 1000) until first + HinglishLanguage.SAMPLES
+
 /** The RMS a 40 ms block is voiced above: −48 dBFS. */
 internal const val VOICED = .004
 
@@ -144,7 +150,7 @@ internal class MicCapture(
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
 ) {
-    private class Ticket(val options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?) {
+    private class Ticket(@Volatile var options: SpeechOptions, val field: Int, val end: SpeechEnd?, val audio: Context?) {
         val job = jobs.incrementAndGet()
         @Volatile var finish = false
         @Volatile var cancelled = false
@@ -395,6 +401,7 @@ internal class MicCapture(
         val silence = Silenced(rate)
         var silenced = false
         var spoke = false
+        var listening = false
         try {
             check(record.state == AudioRecord.STATE_INITIALIZED)
             if (!ticket.cancelled && !ticket.finish) {
@@ -452,6 +459,12 @@ internal class MicCapture(
                 if (rms > VOICED) voiced += n
                 edges.block(count, n, rms > VOICED)
                 count += n
+                // Labs › Hinglish dictation: its language is heard meanwhile, once there is enough speech, and never while
+                // an earlier dictation is being written, which needs the same cores.
+                if (!listening && ticket.options.hinglish && decoding == null) firstSpeech(edges.first, count, rate)?.let {
+                    listening = true
+                    recognizer.listen(pcm.copyOfRange(it.first, it.last + 1), ticket.job)
+                }
                 val end = ticket.end
                 if (end != null) {
                     if (!spoke && edges.first >= 0) {
@@ -468,6 +481,8 @@ internal class MicCapture(
                 }
             }
         } finally {
+            // With or without an answer, so the decode never waits for one.
+            if (listening && recognizer.heardEnglish(ticket.job)) ticket.options = ticket.options.copy(hinglishEnglish = true)
             try {
                 if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
             } finally {
