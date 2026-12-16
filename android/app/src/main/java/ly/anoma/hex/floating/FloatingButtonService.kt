@@ -1,6 +1,7 @@
 package ly.anoma.hex.floating
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -8,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -18,7 +20,9 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import ly.anoma.hex.speech.SpeechModel
 import ly.anoma.hex.speech.SpeechPhase
@@ -64,6 +68,16 @@ class FloatingButtonService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         main.removeCallbacks(update)
         main.postDelayed(update, SETTLE_MS)
+    }
+
+    /** The input method Android 13 gives this service (flagInputMethodEditor), which also hears the cursor move in the
+     * focused field and its input start, as a keyboard does. Labs › Learn from my fixes follows a dictation by that
+     * ([FloatingFixes]), so the service listens for no text events. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) { dictation?.cursorMoved() }
+        override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+                                       candidatesStart: Int, candidatesEnd: Int) { dictation?.cursorMoved() }
     }
 
     override fun onInterrupt() {}

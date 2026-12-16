@@ -30,8 +30,7 @@ internal fun AccessibilityService.focusedEditable(): AccessibilityNodeInfo? {
 
 /** The input Hex's accessibility input method has started in the focused field (Android 13+, flagInputMethodEditor):
  * its connection types there as a keyboard does, and its EditorInfo says what kind of field it is. Null below Android
- * 13 and until the field's input has started, which can lag its focus. AccessibilityService's own InputMethod tracks
- * the start and finish, so the service needs no subclass. */
+ * 13 and until the field's input has started, which can lag its focus. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal fun AccessibilityService.startedInput(): InputMethod? = inputMethod?.takeIf { it.currentInputStarted }
 
