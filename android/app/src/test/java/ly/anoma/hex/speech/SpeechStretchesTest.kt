@@ -79,6 +79,15 @@ class SpeechStretchesTest {
         assertEquals(listOf(first, s(8.7) until s(11.5)), r.stretches.all(r.span))
     }
 
+    @Test fun aFourSecondSentenceIsFinishedOnceSpeechGoesOn() {
+        val r = Recording(11.0, .001, 1.0 to 5.4, 6.4 to 9.0)
+        val first = r.to(6.0).paused!!
+        assertEquals(s(.7) until s(5.9), first)
+        r.to(6.8)
+        assertEquals(listOf(first), r.stretches.finished)
+        assertEquals(listOf(first, s(6.1) until s(9.5)), r.to(10.0).all(r.span))
+    }
+
     @Test fun speechWithNoPauseIsCutAsALongRecordingIs() {
         val r = Recording(30.0, .001, 0.0 to 30.0)
         val all = r.to(30.0).all(r.span)

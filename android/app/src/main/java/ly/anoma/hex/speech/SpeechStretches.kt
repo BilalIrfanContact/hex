@@ -85,7 +85,7 @@ internal class SpeechStretches(private val pcm: ShortArray, private val rate: In
         const val PAUSE_MS = SPEECH_TAIL_MS
         /** How long a quiet pause must last before a short (< [MIN_SPEECH_MS]) stretch starts decoding speculatively. */
         const val SHORT_PAUSE_MS = 900
-        const val MIN_SPEECH_MS = 6000
+        const val MIN_SPEECH_MS = 4000
         private const val OVER_ROOM = 2.5
         /** -30 dBFS; speech near the phone is about -20. */
         private const val ALWAYS_VOICE = .03
