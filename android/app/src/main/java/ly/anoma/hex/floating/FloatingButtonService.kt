@@ -52,15 +52,23 @@ class FloatingButtonService : AccessibilityService() {
     private var dictation: FloatingDictation? = null
     private var phase = SpeechPhase.Idle
     private val prefs by lazy { getSharedPreferences(FLOATING_PREFS, MODE_PRIVATE) }
-    /** Where the button rests, remembered across shows and restarts ([ButtonDock.saved], which also reads a top or
-     * bottom dock saved by earlier builds). */
+    /** Where the button rests, cached in memory and persisted across restarts ([ButtonDock.saved], which also reads a top
+     * or bottom dock saved by earlier builds). */
+    private var cachedDock: Dock? = null
     private var dock: Dock
-        get() = ButtonDock.saved(prefs.getString(EDGE, null), prefs.getFloat(FRACTION, ButtonDock.DEFAULT.fraction))
-        set(value) = prefs.edit { putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction) }
+        get() = cachedDock ?: ButtonDock.saved(
+            prefs.getString(EDGE, null),
+            prefs.getFloat(FRACTION, ButtonDock.DEFAULT.fraction),
+        ).also { cachedDock = it }
+        set(value) {
+            cachedDock = value
+            prefs.edit { putString(EDGE, value.edge.name).putFloat(FRACTION, value.fraction) }
+        }
     /** Where the button may go for the latest screen and keyboard; a drop snaps within it. */
     private var area = Bounds(0, 0, 0, 0)
     /** True from a drag's first move until its snap settles, so window changes don't yank the button meanwhile. */
     private var dragging = false
+    private var snapAnimator: ValueAnimator? = null
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -97,6 +105,7 @@ class FloatingButtonService : AccessibilityService() {
 
     override fun onDestroy() {
         main.removeCallbacks(update)
+        cancelSnap()
         dictation?.close()
         phase = SpeechPhase.Idle
         place(null)
@@ -113,6 +122,7 @@ class FloatingButtonService : AccessibilityService() {
     private fun place(keyboardTop: Int?) {
         val shown = button
         if (keyboardTop == null) {
+            cancelSnap()
             if (shown != null) windowManager.removeView(shown)
             button = null; mic = null; bar = null
             dragging = false // a drag cut short by the keyboard closing may never see its release
@@ -129,6 +139,7 @@ class FloatingButtonService : AccessibilityService() {
         val width = if (busy) dp(BAR_DP) * size / dp(ButtonSize.DEFAULT) else size
         val (x, y) = if (busy) ButtonDock.expanded(area, dock, size, width) else ButtonDock.position(area, dock)
         if (shown != null) {
+            if (busy) ensureBar(shown)
             mic?.visibility = if (busy) View.GONE else View.VISIBLE
             bar?.visibility = if (busy) View.VISIBLE else View.GONE
             // Permission-free in an overlay: a long dictation outlasts the screen timeout, as in the keyboard.
@@ -147,17 +158,33 @@ class FloatingButtonService : AccessibilityService() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
         }
-        val window = FrameLayout(this)
-        mic = dictateButton().also { window.addView(it) }
-        // The bar keeps its design (BAR_DP by the default button size) and is scaled to the button, icons and all.
-        bar = RecordingBar(this, cancel = { dictation?.cancel() }, finish = { dictation?.finish() }).also {
-            it.scaleX = size.toFloat() / dp(ButtonSize.DEFAULT); it.scaleY = it.scaleX
-            window.addView(it, FrameLayout.LayoutParams(dp(BAR_DP), dp(ButtonSize.DEFAULT), Gravity.CENTER))
-            it.status(phase)
+        val window = FrameLayout(this).apply { keepScreenOn = busy }
+        mic = dictateButton().also {
+            it.visibility = if (busy) View.GONE else View.VISIBLE
+            window.addView(it)
         }
+        if (busy) ensureBar(window)
         button = window
         windowManager.addView(window, params)
-        place(keyboardTop) // shows the mic or the bar
+    }
+
+    /** Creates the [RecordingBar] lazily on the first dictation for this overlay window, so normal typing never
+     * allocates the waveform, spinner or its drawables. */
+    private fun ensureBar(window: FrameLayout): RecordingBar = bar ?: RecordingBar(
+        this,
+        cancel = { dictation?.cancel() },
+        finish = { dictation?.finish() },
+    ).also {
+        // The bar keeps its design (BAR_DP by the default button size) and is scaled to the button, icons and all.
+        it.scaleX = size.toFloat() / dp(ButtonSize.DEFAULT); it.scaleY = it.scaleX
+        it.status(phase)
+        window.addView(it, FrameLayout.LayoutParams(dp(BAR_DP), dp(ButtonSize.DEFAULT), Gravity.CENTER))
+        bar = it
+    }
+
+    private fun cancelSnap() {
+        snapAnimator?.cancel()
+        snapAnimator = null
     }
 
     /** Moves the window to ([x], [y]) in screen pixels, [width] wide, if it is still shown. */
@@ -193,6 +220,7 @@ class FloatingButtonService : AccessibilityService() {
             val dy = event.rawY - downY
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    cancelSnap()
                     downX = event.rawX; downY = event.rawY; startX = params.x; startY = params.y
                     moved = false
                     view.isPressed = true
@@ -215,18 +243,24 @@ class FloatingButtonService : AccessibilityService() {
 
     /** Docks the button at [to], sliding it there from where it was dropped. */
     private fun settle(view: View, to: Dock) {
+        cancelSnap()
         dock = to
         val params = view.layoutParams as WindowManager.LayoutParams
         val (fromX, fromY) = params.x to params.y
         val (x, y) = ButtonDock.position(area, to)
-        ValueAnimator.ofFloat(0f, 1f).apply {
+        snapAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SNAP_MS
             addUpdateListener {
                 val t = it.animatedFraction
                 move(view, fromX + ((x - fromX) * t).roundToInt(), fromY + ((y - fromY) * t).roundToInt())
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { dragging = false }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (snapAnimator === animation) {
+                        snapAnimator = null
+                        dragging = false
+                    }
+                }
             })
             start()
         }

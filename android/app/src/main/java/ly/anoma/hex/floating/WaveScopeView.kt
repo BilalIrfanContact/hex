@@ -37,6 +37,8 @@ internal object Wave {
  * when hidden or detached. */
 internal class WaveScopeView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
+    private val step = 2 * density
+    private val waveScale = 9 * density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2 * density
@@ -46,6 +48,8 @@ internal class WaveScopeView(context: Context) : View(context) {
     }
     private val path = Path()
     private val start = SystemClock.uptimeMillis()
+    /** Precomputed [Wave.envelope] per horizontal step so [onDraw] avoids redundant trig calls each frame. */
+    private var envelopes = FloatArray(0)
     private var target = 0f
     private var shown = 0f
     private var drawnAt = 0L
@@ -55,6 +59,14 @@ internal class WaveScopeView(context: Context) : View(context) {
 
     /** Back to a quiet room, at once. */
     fun clear() { target = 0f; shown = 0f; invalidate() }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0) { envelopes = FloatArray(0); return }
+        val widthF = w.toFloat()
+        val points = (widthF / step).toInt() + 1
+        envelopes = FloatArray(points) { i -> Wave.envelope(i * step, widthF) }
+    }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); drawnAt = 0L; invalidate() }
 
@@ -68,27 +80,33 @@ internal class WaveScopeView(context: Context) : View(context) {
         val now = SystemClock.uptimeMillis()
         if (drawnAt != 0L) shown = Wave.smooth(shown, target, now - drawnAt)
         drawnAt = now
-        val w = width.toFloat()
         val mid = height / 2f
         // A 2dp floor so silence still flows, up to nearly half the height while speaking.
         val reach = 2 * density + shown * (mid - 3 * density).coerceAtLeast(0f)
         val t = (now - start).toFloat()
-        for ((amplitude, alpha, speed) in RIBBONS) {
-            path.reset()
-            var x = 0f
-            while (x <= w) {
-                val y = mid + sin(x / (9 * density) + t * speed) * Wave.envelope(x, w) * reach * amplitude
-                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
-                x += 2 * density
+        val env = envelopes
+        if (env.isNotEmpty()) {
+            for (r in RIBBONS.indices) {
+                val ribbon = RIBBONS[r]
+                val scale = reach * ribbon.amplitude
+                val phase = t * ribbon.speed
+                path.reset()
+                for (i in env.indices) {
+                    val x = i * step
+                    val y = mid + sin(x / waveScale + phase) * env[i] * scale
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                paint.alpha = ribbon.alpha
+                canvas.drawPath(path, paint)
             }
-            paint.alpha = (255 * alpha).toInt()
-            canvas.drawPath(path, paint)
         }
         if (isShown) postInvalidateOnAnimation()
     }
 
+    private class Ribbon(val amplitude: Float, val alpha: Int, val speed: Float)
+
     private companion object {
         /** Each ribbon's share of the height, opacity and phase speed per millisecond (its sign is its direction). */
-        val RIBBONS = listOf(Triple(1f, 0.9f, 0.01f), Triple(0.6f, 0.5f, -0.014f))
+        val RIBBONS = arrayOf(Ribbon(1f, (255 * 0.9f).toInt(), 0.01f), Ribbon(0.6f, (255 * 0.5f).toInt(), -0.014f))
     }
 }
