@@ -31,8 +31,8 @@ static std::atomic<int> failure{TRANSCRIBE_OK};
 static std::atomic<jlong> fast_cores{0};
 static std::atomic<int> decode_threads{1};
 
-// Keeps this thread on fast_cores while a decode runs, and with it the threads ggml starts from it for every graph (each
-// encoder pass and each word piece written): left alone, such short-lived threads land on slow cores and the rest wait
+// Keeps this thread on fast_cores while a decode runs, and with it any ggml worker threads created from it (including
+// Canary's persistent session threadpool on its first run): left alone, workers land on slow cores and the rest wait
 // for them. Not done when the kernel allows fewer of those cores than there are threads, which is slower still, as
 // hexspeech.cpp's pool_mask found; never to the UI's thread. The thread's own cores are put back at the end.
 struct FastCores {
