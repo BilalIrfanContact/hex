@@ -278,13 +278,13 @@ internal object SpeechModel {
     /** Frees the model off the caller's thread (it may wait for a dictation in progress). */
     fun releaseSoon() { timer.execute(::release) }
 
-    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish(); HinglishModel.free() }
+    @Synchronized private fun release() { pending?.cancel(false); pending = null; unload(); freeEnglish(); HinglishModel.free(); HinglishLanguage.free() }
 
     /** Loads today's model, freeing the others. Returns whether the downloaded one is the one loaded. */
     private fun load(app: Context): Boolean {
         val installed = ModelStore.small.installed(app)?.absolutePath
         if (handle != 0L && loaded == (installed ?: "")) return installed != null
-        unload(); freeEnglish(); HinglishModel.free()
+        unload(); freeEnglish(); HinglishModel.free(); HinglishLanguage.free()
         val path = ModelStore.small.verified(app)?.absolutePath
         if (path != null) {
             if (open(app, path)) return true
@@ -312,7 +312,7 @@ internal object SpeechModel {
         if (english != 0L) return null
         val file = ModelStore.english.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
         if (shortOfMemory(app)) return EnglishResult.Unavailable(Unready.LowMemory)
-        unload(); HinglishModel.free()
+        unload(); HinglishModel.free(); HinglishLanguage.free()
         val loadedSession = try {
             Parakeet.load(file.absolutePath, threads, 0)
         } catch (_: UnsatisfiedLinkError) {
@@ -376,6 +376,8 @@ internal object Whisper {
     external fun detectEnglish(assets: AssetManager, pcm: ShortArray, threads: Int, fastCores: Long, job: Long): Int
     /** Ends [detectEnglish] for [job] and every dictation before it, from any thread, without waiting. */
     external fun stopDetecting(job: Long)
+    /** Frees the cached bundled model and threadpool used by [detectEnglish]. */
+    external fun freeDetector()
     /** The last decode's timings, for Labs › Diagnostics (hexspeech.cpp says what each is). */
     external fun timings(): LongArray?
     /** What the last decode chose among the languages it was given (hexspeech.cpp says what each value is). */
