@@ -17,6 +17,11 @@ internal class SpeechStretches(private val pcm: ShortArray, private val rate: In
     val finished = mutableListOf<IntRange>()
     var paused: IntRange? = null
         private set
+    /** [paused] once it is worth decoding early: immediately at [PAUSE_MS] when the stretch already holds [MIN_SPEECH_MS]
+     * (so continuing speech keeps it as [finished] rather than discarding it), else after [SHORT_PAUSE_MS] so brief
+     * mid-sentence breaths don't burn CPU on decodes that get aborted moments later. */
+    var readyPaused: IntRange? = null
+        private set
     /** Where the rest starts: -1 before any speech, its speech's lead included after. */
     private var start = -1
     /** Where the rest's speech starts. */
@@ -36,17 +41,29 @@ internal class SpeechStretches(private val pcm: ShortArray, private val rate: In
         if (start < 0) { start = lead(first); speech = voice.first }
         val count = at + n
         paused?.let { pause ->
-            if (voice.last == before) return
+            if (voice.last == before) {
+                val quietFor = count - voice.last
+                if (readyPaused == null && (before - speech >= rate * MIN_SPEECH_MS / 1000 || quietFor >= rate * SHORT_PAUSE_MS / 1000)) {
+                    readyPaused = pause
+                }
+                return
+            }
             if (before - speech >= rate * MIN_SPEECH_MS / 1000) {
                 finished += pause
                 speech = voice.start
                 start = maxOf(pause.last + 1, lead(speech))
             }
             paused = null
+            readyPaused = null
         }
         val quiet = count - voice.last >= rate * PAUSE_MS / 1000
-        if (quiet && voice.last > speech) paused = start until voice.last + rate * SPEECH_TAIL_MS / 1000
-        else if (count - start > MAX) {
+        if (quiet && voice.last > speech) {
+            val pause = start until voice.last + rate * SPEECH_TAIL_MS / 1000
+            paused = pause
+            if (voice.last - speech >= rate * MIN_SPEECH_MS / 1000 || count - voice.last >= rate * SHORT_PAUSE_MS / 1000) {
+                readyPaused = pause
+            }
+        } else if (count - start > MAX) {
             // Nobody talks this long without a pause: the rest is cut where a whole recording would be.
             val cut = SpeechPieces.cut(pcm, start, MAX)
             SpeechPieces.speech(pcm, start, cut)?.let(finished::add)
@@ -66,6 +83,8 @@ internal class SpeechStretches(private val pcm: ShortArray, private val rate: In
     companion object {
         /** As long as the audio kept after speech, so a pause holds all of it. */
         const val PAUSE_MS = SPEECH_TAIL_MS
+        /** How long a quiet pause must last before a short (< [MIN_SPEECH_MS]) stretch starts decoding speculatively. */
+        const val SHORT_PAUSE_MS = 900
         const val MIN_SPEECH_MS = 6000
         private const val OVER_ROOM = 2.5
         /** -30 dBFS; speech near the phone is about -20. */

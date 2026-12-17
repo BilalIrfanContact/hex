@@ -24,12 +24,15 @@ internal class EarlyText(private val pcm: ShortArray, private val recognizer: Re
     /** How much was written when recording stopped. */
     enum class Ready { All, Partly, None }
 
+    /** Whether an early decode is currently running on [worker]. */
+    val isDecoding @Synchronized get() = pieces.any { it.running }
+
     /** The recorder read a block ([SpeechStretches.block]). [options] are what a text started now is written with, or null
      * while its language is still being heard: nothing new starts until that is known. */
     fun block(at: Int, n: Int, rms: Double, first: Int, options: SpeechOptions?) {
         stretches.block(at, n, rms, first)
         synchronized(this) {
-            val wanted = stretches.finished + listOfNotNull(stretches.paused)
+            val wanted = stretches.finished + listOfNotNull(stretches.readyPaused)
             keep(wanted, options)
             if (options != null && !cancelled) for (range in wanted) if (pieces.none { it.range == range }) {
                 val piece = Piece(range, options, newJob())

@@ -486,12 +486,15 @@ internal class MicCapture(
                 edges.block(count, n, rms > VOICED)
                 count += n
                 // Labs › Hinglish dictation: its language is heard meanwhile, once there is enough speech, and never while
-                // an earlier dictation is being written, which needs the same cores.
-                if (!listening && ticket.options.hinglish && decoding == null) firstSpeech(edges.first, count, rate)?.let {
-                    listening = true
-                    recognizer.listen(pcm.copyOfRange(it.first, it.last + 1), ticket.job)
+                // another decode is already using the fast cores. Early decoding waits until that decision settles so it
+                // neither races the detector nor decodes English speech as Hinglish only to throw it away.
+                if (!listening && ticket.options.hinglish && decoding == null && early?.isDecoding != true) {
+                    firstSpeech(edges.first, count, rate)?.let {
+                        listening = true
+                        recognizer.listen(pcm.copyOfRange(it.first, it.last + 1), ticket.job)
+                    }
                 }
-                early?.block(count - n, n, rms, edges.first, when (if (listening) recognizer.hearsEnglish(ticket.job) else false) {
+                early?.block(count - n, n, rms, edges.first, when (if (listening) recognizer.hearsEnglish(ticket.job) else null) {
                     null -> null
                     true -> ticket.options.copy(hinglishEnglish = true)
                     false -> ticket.options

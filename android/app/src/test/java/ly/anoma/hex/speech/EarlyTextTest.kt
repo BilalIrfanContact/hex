@@ -118,4 +118,17 @@ class EarlyTextTest {
         assertNull(early.text().text)
         assertEquals(1, fake.decoded.size)
     }
+
+    @Test fun aBriefBreathOnAShortStretchDoesNotStartAWastedDecode() {
+        record(2.0, true); record(2.7, false); work()
+        assertTrue("short breath should not decode speculatively", fake.decoded.isEmpty())
+        record(4.0, true); record(5.0, false); work()
+        assertEquals(listOf("h45"), fake.decoded)
+        assertEquals(EarlyText.Ready.All, stop())
+    }
+
+    @Test fun aLongStretchStartsDecodingAtTheShortPauseThreshold() {
+        record(7.0, true); record(7.6, false); work()
+        assertEquals(listOf("h75"), fake.decoded)
+    }
 }
