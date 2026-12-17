@@ -581,9 +581,8 @@ Java_ly_anoma_hex_speech_Whisper_freeDetector(JNIEnv *, jobject) {
 }
 
 // Hinglish dictation's language, from the first seconds of a dictation still recording: 1 when the bundled model finds
-// English at least half as likely again as any other language it knows, 0 when not, -1 with no answer. Keeps its own
-// copy of the bundled model weights warm between dictations until freeDetector releases them, and pins each run to the
-// fast cores Android's current cpuset exposes (clamping threads to match so fast cores never wait on little ones).
+// English at least half as likely again as combined Hindi + Urdu (ignoring unrelated languages), 0 when not, -1 with no
+// answer. Keeps its own copy of the bundled model weights warm between dictations until freeDetector releases them.
 // stopDetecting ends an active run between two graph nodes.
 extern "C" JNIEXPORT jint JNICALL
 Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject assets, jshortArray samples, jint threads,
@@ -652,15 +651,20 @@ Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject ass
         int heard = -1;
         if (whisper_pcm_to_mel_with_state(detector_ctx, state.get(), pcm.data(), static_cast<int>(pcm.size()), effective_threads) == 0)
             heard = whisper_lang_auto_detect_with_state(detector_ctx, state.get(), 0, effective_threads, likely.data());
-        const float english = likely[whisper_lang_id("en")];
-        likely[whisper_lang_id("en")] = 0;
-        const auto other = std::max_element(likely.begin(), likely.end());
-        const bool is_english = heard >= 0 && english >= 1.5f * *other;
+        const int en_id = whisper_lang_id("en");
+        const int hi_id = whisper_lang_id("hi");
+        const int ur_id = whisper_lang_id("ur");
+        const float english = en_id >= 0 ? likely[en_id] : 0.0f;
+        const float hindi = hi_id >= 0 ? likely[hi_id] : 0.0f;
+        const float urdu = ur_id >= 0 ? likely[ur_id] : 0.0f;
+        // Compare English only against combined Hindi + Urdu (Whisper splits spoken Urdu across both labels),
+        // ignoring unrelated languages (e.g. Malayalam or Telugu) that can falsely trip on South Asian English.
+        const bool is_english = heard >= 0 && english >= 1.5f * (hindi + urdu);
 #ifndef NDEBUG
         // The choice and its time, never audio or words.
-        __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "Hinglish language %s (en %.2f, %s %.2f) in %lld ms, %lld of them loading, %d threads on 0x%llx",
+        __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "Hinglish language %s (en %.2f, hi %.2f, ur %.2f) in %lld ms, %lld of them loading, %d threads on 0x%llx",
                             heard < 0 ? stopped(&job) ? "stopped" : "failed" : is_english ? "en" : "hi-Latn", english,
-                            whisper_lang_str(static_cast<int>(other - likely.begin())), *other, since(), loaded, effective_threads,
+                            hindi, urdu, since(), loaded, effective_threads,
                             static_cast<unsigned long long>(active_mask));
 #endif
         return heard < 0 ? -1 : is_english;
