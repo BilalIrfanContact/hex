@@ -559,30 +559,12 @@ Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboo
 // The newest dictation that stopped recording: no language is wanted for it, or for any before it, any more.
 static std::atomic<jlong> unwanted{0};
 
-// Cached bundled whisper-tiny context and paused threadpool for Hinglish language detection, kept warm during active
-// dictation so every 3+ s utterance doesn't reload ~75 MB from APK assets or spawn disposable ggml threads. Freed on
-// SpeechModel idle timeout, model switch, or low-memory trim via Whisper.freeDetector.
-struct Detector {
-    whisper_context *ctx = nullptr;
-    ggml_threadpool *pool = nullptr;
-    int threads = 0;
-    jlong mask = 0;
-};
+// Cached bundled whisper-tiny weights for Hinglish language detection, kept warm during active dictation so every 3+ s
+// utterance doesn't reload ~75 MB from APK assets. Freed on SpeechModel idle timeout, model switch, or low-memory trim
+// via Whisper.freeDetector. Worker threads are scoped per detection call so Android's idle cpuset never clamps them to
+// little cores.
 static std::mutex detect_lock;
-static Detector detector;
-
-static void free_detector_locked() {
-    if (detector.pool) {
-        ggml_threadpool_free(detector.pool);
-        detector.pool = nullptr;
-    }
-    if (detector.ctx) {
-        whisper_free(detector.ctx);
-        detector.ctx = nullptr;
-    }
-    detector.threads = 0;
-    detector.mask = 0;
-}
+static whisper_context *detector_ctx = nullptr;
 
 extern "C" JNIEXPORT void JNICALL
 Java_ly_anoma_hex_speech_Whisper_stopDetecting(JNIEnv *, jobject, jlong job) { unwanted.store(job); }
@@ -591,13 +573,17 @@ extern "C" JNIEXPORT void JNICALL
 Java_ly_anoma_hex_speech_Whisper_freeDetector(JNIEnv *, jobject) {
     try {
         std::lock_guard<std::mutex> hold(detect_lock);
-        free_detector_locked();
+        if (detector_ctx) {
+            whisper_free(detector_ctx);
+            detector_ctx = nullptr;
+        }
     } catch (...) {}
 }
 
 // Hinglish dictation's language, from the first seconds of a dictation still recording: 1 when the bundled model finds
 // English at least half as likely again as any other language it knows, 0 when not, -1 with no answer. Keeps its own
-// copy of the bundled model and paused threadpool warm between dictations until freeDetector releases them.
+// copy of the bundled model weights warm between dictations until freeDetector releases them, and pins each run to the
+// fast cores Android's current cpuset exposes (clamping threads to match so fast cores never wait on little ones).
 // stopDetecting ends an active run between two graph nodes.
 extern "C" JNIEXPORT jint JNICALL
 Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject assets, jshortArray samples, jint threads,
@@ -614,35 +600,48 @@ Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject ass
 #endif
         std::lock_guard<std::mutex> hold(detect_lock);
         if (stopped(&job)) return -1;
-        if (!detector.ctx) {
-            detector.ctx = load_bundled(env, assets, whisper_init_from_buffer_with_params_no_state);
-            if (!detector.ctx) return -1;
+        if (!detector_ctx) {
+            detector_ctx = load_bundled(env, assets, whisper_init_from_buffer_with_params_no_state);
+            if (!detector_ctx) return -1;
         }
         if (stopped(&job)) return -1;
         const bool main_thread = gettid() == getpid();
         int effective_threads = std::clamp<int>(threads, 1, 4);
-        const jlong mask = main_thread ? 0 : pool_mask(fast, effective_threads);
-        if (mask == 0) effective_threads = unpinned_threads(effective_threads);
-        if (!main_thread && (!detector.pool || detector.threads != effective_threads || detector.mask != mask)) {
-            if (detector.pool) {
-                ggml_threadpool_free(detector.pool);
-                detector.pool = nullptr;
+        cpu_set_t before;
+        bool moved = false;
+        jlong active_mask = 0;
+        if (!main_thread && sched_getaffinity(0, sizeof(before), &before) == 0) {
+            active_mask = core_bits(before);
+            effective_threads = std::min(effective_threads, std::max(1, CPU_COUNT(&before)));
+            if (fast != 0) {
+                cpu_set_t wanted, got;
+                CPU_ZERO(&wanted);
+                for (int core = 0; core < GGML_MAX_N_THREADS && core < 64; ++core)
+                    if (fast & (static_cast<jlong>(1) << core)) CPU_SET(core, &wanted);
+                if (sched_setaffinity(0, sizeof(wanted), &wanted) == 0) {
+                    if (sched_getaffinity(0, sizeof(got), &got) == 0 && CPU_COUNT(&got) >= std::min(effective_threads, 2)) {
+                        moved = true;
+                        active_mask = core_bits(got);
+                        effective_threads = std::min(effective_threads, CPU_COUNT(&got));
+                    } else {
+                        sched_setaffinity(0, sizeof(before), &before);
+                    }
+                }
             }
-            auto params = ggml_threadpool_params_default(effective_threads);
-            params.paused = true;
-            for (int core = 0; core < GGML_MAX_N_THREADS && core < 64; ++core)
-                if (mask & (static_cast<jlong>(1) << core)) params.cpumask[core] = true;
-            detector.pool = ggml_threadpool_new(&params);
-            detector.threads = detector.pool ? effective_threads : 0;
-            detector.mask = detector.pool ? mask : 0;
         }
-        std::unique_ptr<whisper_state, decltype(&whisper_free_state)> state(whisper_init_state(detector.ctx), whisper_free_state);
+        struct AffinityRestore {
+            cpu_set_t *before;
+            bool moved;
+            ~AffinityRestore() { if (moved) sched_setaffinity(0, sizeof(*before), before); }
+        } affinity_guard{&before, moved};
+        std::unique_ptr<ggml_threadpool, decltype(&ggml_threadpool_free)> pool(nullptr, ggml_threadpool_free);
+        if (!main_thread && effective_threads > 1) {
+            auto params = ggml_threadpool_params_default(effective_threads);
+            pool.reset(ggml_threadpool_new(&params));
+        }
+        std::unique_ptr<whisper_state, decltype(&whisper_free_state)> state(whisper_init_state(detector_ctx), whisper_free_state);
         if (!state) return -1;
-        struct PausePool {
-            ggml_threadpool *pool;
-            ~PausePool() { if (pool) ggml_threadpool_pause(pool); }
-        } pause_guard{detector.pool};
-        if (detector.pool) hex_whisper_state_set_threadpool(state.get(), detector.pool);
+        if (pool) hex_whisper_state_set_threadpool(state.get(), pool.get());
 #ifndef NDEBUG
         const auto loaded = since();
 #endif
@@ -654,17 +653,18 @@ Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject ass
         hex_whisper_state_set_stop(state.get(), stopped, &job);
         std::vector<float> likely(whisper_lang_max_id() + 1);
         int heard = -1;
-        if (whisper_pcm_to_mel_with_state(detector.ctx, state.get(), pcm.data(), static_cast<int>(pcm.size()), effective_threads) == 0)
-            heard = whisper_lang_auto_detect_with_state(detector.ctx, state.get(), 0, effective_threads, likely.data());
+        if (whisper_pcm_to_mel_with_state(detector_ctx, state.get(), pcm.data(), static_cast<int>(pcm.size()), effective_threads) == 0)
+            heard = whisper_lang_auto_detect_with_state(detector_ctx, state.get(), 0, effective_threads, likely.data());
         const float english = likely[whisper_lang_id("en")];
         likely[whisper_lang_id("en")] = 0;
         const auto other = std::max_element(likely.begin(), likely.end());
         const bool is_english = heard >= 0 && english >= 1.5f * *other;
 #ifndef NDEBUG
         // The choice and its time, never audio or words.
-        __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "Hinglish language %s (en %.2f, %s %.2f) in %lld ms, %lld of them loading, %d threads",
+        __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", "Hinglish language %s (en %.2f, %s %.2f) in %lld ms, %lld of them loading, %d threads on 0x%llx",
                             heard < 0 ? stopped(&job) ? "stopped" : "failed" : is_english ? "en" : "hi-Latn", english,
-                            whisper_lang_str(static_cast<int>(other - likely.begin())), *other, since(), loaded, effective_threads);
+                            whisper_lang_str(static_cast<int>(other - likely.begin())), *other, since(), loaded, effective_threads,
+                            static_cast<unsigned long long>(active_mask));
 #endif
         return heard < 0 ? -1 : is_english;
     } catch (...) {
