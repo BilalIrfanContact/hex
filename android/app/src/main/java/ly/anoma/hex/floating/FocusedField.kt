@@ -10,22 +10,37 @@ import androidx.annotation.RequiresApi
 import ly.anoma.hex.keyboard.DictationTracker
 import ly.anoma.hex.keyboard.FieldTyping
 
-/** The editable text field that has input focus in the app in front, or null. [FloatingButtonService] shows its
- * button only while there is one, and dictation inserts into it ([insertAtCursor]).
+/** The editable, non-password text field that has input focus in the app in front, or null. Dictation inserts into it
+ * ([insertAtCursor]), and [hasDictatableField] falls back to it when Android hasn't started an input session yet.
  *
  * findFocus(FOCUS_INPUT) lags: right after a field gains focus it often still returns a plain, non-editable view
  * while the field itself is already in the window's tree, editable and focused. So when findFocus has no editable
  * node, the active window's tree is searched for one that is editable and focused. */
 internal fun AccessibilityService.focusedEditable(): AccessibilityNodeInfo? {
-    findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { if (it.isEditable) return it }
+    findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { if (it.isEditable) return it.takeUnless(AccessibilityNodeInfo::isPassword) }
     val queue = ArrayDeque<AccessibilityNodeInfo>()
     queue.add(rootInActiveWindow ?: return null)
     while (queue.isNotEmpty()) {
         val node = queue.removeFirst()
-        if (node.isEditable && node.isFocused) return node
+        if (node.isEditable && node.isFocused) return node.takeUnless(AccessibilityNodeInfo::isPassword)
         for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
     }
     return null
+}
+
+/** Whether a non-password editable text field is ready for the floating mic. On Android 13+, a started accessibility
+ * input session already carries the field's [android.view.inputmethod.EditorInfo], answering directly without an
+ * accessibility tree walk; TYPE_NULL fields (such as terminals or non-text views) and earlier Android versions fall
+ * back to [focusedEditable]. */
+internal fun AccessibilityService.hasDictatableField(): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        startedInput()?.currentInputEditorInfo?.let { editor ->
+            val field = FieldTyping.of(editor.inputType, editor.imeOptions)
+            if (field.secure) return false
+            if (!field.keyEvents) return true
+        }
+    }
+    return focusedEditable() != null
 }
 
 /** The input Hex's accessibility input method has started in the focused field (Android 13+, flagInputMethodEditor):

@@ -40,7 +40,7 @@ class FloatingButtonService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val update = Runnable {
         val top = keyboardTop()
-        place(if (phase != SpeechPhase.Idle) top ?: Int.MAX_VALUE else top?.takeIf { focusedEditable() != null })
+        place(if (phase != SpeechPhase.Idle) top ?: Int.MAX_VALUE else top?.takeIf { hasDictatableField() })
     }
     /** The overlay window's view, holding [mic] and [bar] (one shows at a time), while it is shown. */
     private var button: FrameLayout? = null
@@ -72,18 +72,24 @@ class FloatingButtonService : AccessibilityService() {
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
-    // Events come in bursts as a field gains focus or the keyboard opens; one check after they settle is enough.
-    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+    private fun scheduleUpdate() {
         main.removeCallbacks(update)
         main.postDelayed(update, SETTLE_MS)
     }
 
-    /** The input method Android 13 gives this service (flagInputMethodEditor), which also hears the cursor move in the
-     * focused field and its input start, as a keyboard does. Labs › Learn from my fixes follows a dictation by that
-     * ([FloatingFixes]), so the service listens for no text events. */
+    // Events come in bursts as a field gains focus or the keyboard opens; one check after they settle is enough.
+    override fun onAccessibilityEvent(event: AccessibilityEvent) = scheduleUpdate()
+
+    /** The input method Android 13 gives this service (flagInputMethodEditor), which hears input start/finish (used by
+     * [hasDictatableField] to avoid walking the view tree) and cursor moves in the focused field for Labs › Learn from
+     * my fixes ([FloatingFixes]), so the service listens for no text events. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
-        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) { dictation?.cursorMoved() }
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+            dictation?.cursorMoved()
+            scheduleUpdate()
+        }
+        override fun onFinishInput() = scheduleUpdate()
         override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
                                        candidatesStart: Int, candidatesEnd: Int) { dictation?.cursorMoved() }
     }
@@ -92,8 +98,7 @@ class FloatingButtonService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        main.removeCallbacks(update)
-        main.postDelayed(update, SETTLE_MS)
+        scheduleUpdate()
     }
 
     /** Gives the speech model back when memory is short or nothing of Hex shows, as the keyboard does (HexKeyboard): with
