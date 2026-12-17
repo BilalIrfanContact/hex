@@ -612,21 +612,18 @@ Java_ly_anoma_hex_speech_Whisper_detectEnglish(JNIEnv *env, jobject, jobject ass
         jlong active_mask = 0;
         if (!main_thread && sched_getaffinity(0, sizeof(before), &before) == 0) {
             active_mask = core_bits(before);
-            effective_threads = std::min(effective_threads, std::max(1, CPU_COUNT(&before)));
-            if (fast != 0) {
-                cpu_set_t wanted, got;
+            const jlong mask = pool_mask(fast, effective_threads);
+            if (mask != 0) {
+                cpu_set_t wanted;
                 CPU_ZERO(&wanted);
                 for (int core = 0; core < GGML_MAX_N_THREADS && core < 64; ++core)
-                    if (fast & (static_cast<jlong>(1) << core)) CPU_SET(core, &wanted);
+                    if (mask & (static_cast<jlong>(1) << core)) CPU_SET(core, &wanted);
                 if (sched_setaffinity(0, sizeof(wanted), &wanted) == 0) {
-                    if (sched_getaffinity(0, sizeof(got), &got) == 0 && CPU_COUNT(&got) >= std::min(effective_threads, 2)) {
-                        moved = true;
-                        active_mask = core_bits(got);
-                        effective_threads = std::min(effective_threads, CPU_COUNT(&got));
-                    } else {
-                        sched_setaffinity(0, sizeof(before), &before);
-                    }
+                    moved = true;
+                    active_mask = mask;
                 }
+            } else {
+                effective_threads = unpinned_threads(effective_threads);
             }
         }
         struct AffinityRestore {

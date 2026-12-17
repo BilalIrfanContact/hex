@@ -48,10 +48,8 @@ add_custom_command(TARGET hexspeech POST_BUILD VERBATIM
 # builds whisper.cpp's targets' names, so it is a separate CMake build. The same patch keeps ggml_abort in process;
 # transcribe-one-family.patch leaves only HEX_FAMILY in its model registry, so the linker drops the other families;
 # transcribe-canary-roman.patch is handy-computer/transcribe.cpp#245 (commit 0dc64924) without its converter: Roman-script
-# output from the Hinglish model; transcribe-canary-abort.patch stops that model's encoder, nearly half of a decode, at
-# once when the text is no longer wanted; and transcribe-canary-threadpool.patch clamps threads to the live fast cores
-# and reuses one CPU threadpool per Canary run so per-token decoding doesn't spawn worker threads on every step or hold
-# stale threads across Android cpuset shifts. One failing to apply fails the build.
+# output from the Hinglish model; and transcribe-canary-abort.patch stops that model's encoder, nearly half of a decode, at
+# once when the text is no longer wanted. One failing to apply fails the build.
 include(ExternalProject)
 ExternalProject_Add(transcribe_source
     URL https://codeload.github.com/anomalyco/transcribe.cpp/tar.gz/60bed89dab84f7c1fddc3a17ad7fa8a27ddfba19
@@ -62,7 +60,6 @@ ExternalProject_Add(transcribe_source
         COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-one-family.patch
         COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-canary-roman.patch
         COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-canary-abort.patch
-        COMMAND ${PATCH_EXECUTABLE} -p1 -N -t -F0 -i ${CMAKE_CURRENT_LIST_DIR}/transcribe-canary-threadpool.patch
     CONFIGURE_COMMAND "" BUILD_COMMAND "" INSTALL_COMMAND "")
 ExternalProject_Get_Property(transcribe_source SOURCE_DIR)
 set(TRANSCRIBE_SOURCE ${SOURCE_DIR})
