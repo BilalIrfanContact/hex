@@ -31,21 +31,34 @@ static std::atomic<int> failure{TRANSCRIBE_OK};
 static std::atomic<jlong> fast_cores{0};
 static std::atomic<int> decode_threads{1};
 
-// Keeps this thread on fast_cores while a decode runs, and with it any ggml worker threads created from it (including
-// Canary's persistent session threadpool on its first run): left alone, workers land on slow cores and the rest wait
-// for them. Not done when the kernel allows fewer of those cores than there are threads, which is slower still, as
-// hexspeech.cpp's pool_mask found; never to the UI's thread. The thread's own cores are put back at the end.
+// Keeps this thread on the fast cores Android's current cpuset allows while a decode runs, and with it any ggml worker
+// threads created from it: left alone, workers land on little cores and the rest wait for them. When Android's foreground
+// cpuset exposes at least two fast cores (e.g. cores 4-5 in 0-5 while the floating mic runs over another app), keeps that
+// pin so Canary matches its thread count to those fast cores instead of mixing in tiny cores. Never touches the UI thread;
+// restores the thread's original affinity on exit.
 struct FastCores {
     cpu_set_t before;
     bool moved = false;
+    jlong active_mask = 0;
+    int active_count = 0;
     FastCores() {
+        if (sched_getaffinity(0, sizeof(before), &before) != 0) return;
+        active_count = CPU_COUNT(&before);
+        for (int core = 0; core < 64; ++core) if (CPU_ISSET(core, &before)) active_mask |= static_cast<jlong>(1) << core;
         const jlong cores = fast_cores.load();
-        if (!cores || gettid() == getpid() || sched_getaffinity(0, sizeof(before), &before) != 0) return;
+        if (!cores || gettid() == getpid()) return;
         cpu_set_t wanted, got;
         CPU_ZERO(&wanted);
         for (int core = 0; core < 64; ++core) if (cores >> core & 1) CPU_SET(core, &wanted);
         moved = sched_setaffinity(0, sizeof(wanted), &wanted) == 0;
-        if (moved && (sched_getaffinity(0, sizeof(got), &got) != 0 || CPU_COUNT(&got) < decode_threads.load())) restore();
+        if (!moved) return;
+        if (sched_getaffinity(0, sizeof(got), &got) != 0) { restore(); return; }
+        const int got_count = CPU_COUNT(&got);
+        const int min_fast = std::min(decode_threads.load(), 2);
+        if (got_count < min_fast) { restore(); return; }
+        active_count = got_count;
+        active_mask = 0;
+        for (int core = 0; core < 64; ++core) if (CPU_ISSET(core, &got)) active_mask |= static_cast<jlong>(1) << core;
     }
     void restore() { if (moved) sched_setaffinity(0, sizeof(before), &before); moved = false; }
     ~FastCores() { restore(); }
@@ -155,17 +168,22 @@ HEX_JNI(decode)(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint co
 #ifndef NDEBUG
     const auto started = std::chrono::steady_clock::now();
 #endif
+    jlong used_cpus = 0;
+    int used_threads = 0;
     const transcribe_status status = [&] {
         FastCores kept;
+        used_cpus = kept.active_mask;
+        used_threads = std::min(decode_threads.load(), std::max(1, kept.active_count));
         return transcribe_run(session, pcm.data(), count, &params);
     }();
 #ifndef NDEBUG
     // As hexspeech.cpp's line: the engine and outcome only, never audio or words.
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
-    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", HEX_NAME(HEX_JNI_CLASS) " %s %s in %lld ms, %d samples, %d terms",
+    __android_log_print(ANDROID_LOG_DEBUG, "HexSpeech", HEX_NAME(HEX_JNI_CLASS) " %s %s in %lld ms, %d samples, %d terms, %d threads on 0x%llx",
                         language ? written.c_str() : "en",
                         status == TRANSCRIBE_OK ? "complete" : status == TRANSCRIBE_ERR_ABORTED ? "abandoned" : "failed",
-                        static_cast<long long>(ms), count, static_cast<int>(words.size()));
+                        static_cast<long long>(ms), count, static_cast<int>(words.size()), used_threads,
+                        static_cast<unsigned long long>(used_cpus));
 #endif
     // Hinglish dictation has no second model to try: what was heard before a decode ran too long or began repeating
     // itself is kept.
