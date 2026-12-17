@@ -114,25 +114,47 @@ internal class ModelStore private constructor(private val name: String, private 
     /** The file checked against its SHA-256 in this process, so it is hashed once, not at every load. */
     @Volatile private var checked: File? = null
 
-    /** [installed], once its contents match the pinned SHA-256 (hashed the first time in each process, on the caller's
-     * thread). A file that doesn't is deleted, so its row offers the download again. */
-    fun verified(context: Context) = verifiedIn(context.noBackupFilesDir)
-    internal fun verifiedIn(dir: File): File? {
+    /** [installed], once its contents match the pinned SHA-256. The hash is verified on download and recorded with the
+     * file's name, size and modification time, so cold starts skip re-reading hundreds of megabytes unless the file
+     * changed or predates the stamp. A file that fails verification is deleted so its row offers the download again. */
+    fun verified(context: Context): File? {
+        val app = context.applicationContext
+        val prefs = choices(app)
+        return verifiedIn(
+            app.noBackupFilesDir,
+            storedStamp = prefs.getString(verifiedKey, null),
+            saveStamp = { prefs.edit { putString(verifiedKey, it) } },
+            clearStamp = { prefs.edit { remove(verifiedKey) } },
+        )
+    }
+
+    internal fun verifiedIn(dir: File, storedStamp: String? = null, saveStamp: (String) -> Unit = {},
+                            clearStamp: () -> Unit = {}): File? {
         val file = installedIn(dir) ?: return null
         if (checked == file) return file
+        val stamp = stampOf(file)
+        if (storedStamp == stamp) { checked = file; return file }
         val digest = MessageDigest.getInstance("SHA-256")
         val ok = runCatching { file.inputStream().use { input -> pump(input) { buffer, count -> digest.update(buffer, 0, count) } } }.isSuccess &&
             digest.digest().joinToString("") { "%02x".format(it) } == hash
-        if (ok) { checked = file; return file }
-        synchronized(this) { file.delete(); if (!running) progress.value = State.Available }
+        if (ok) { checked = file; saveStamp(stamp); return file }
+        synchronized(this) {
+            file.delete()
+            clearStamp()
+            if (!running) progress.value = State.Available
+        }
         return null
     }
+
+    internal fun stampOf(file: File) = "${file.name}:${file.length()}:${file.lastModified()}"
+    private val verifiedKey get() = "$name.verified"
 
     /** Removes the file and any partial download, stopping a transfer in progress; [state] is Available again. */
     @Synchronized fun delete(context: Context) {
         val app = context.applicationContext
         deleteIn(app.noBackupFilesDir)
         forgetMobileData(app)
+        choices(app).edit { remove(verifiedKey) }
     }
     @Synchronized internal fun deleteIn(dir: File) {
         generation++
@@ -299,7 +321,10 @@ internal class ModelStore private constructor(private val name: String, private 
         if (digest.digest().joinToString("") { "%02x".format(it) } != hash) { owned(mine) { part.delete() }; return false }
         synchronized(this) {
             if (generation != mine) throw Deleted()
-            Files.move(part.toPath(), path(app).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            val destination = path(app)
+            Files.move(part.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            checked = destination
+            choices(app).edit { putString(verifiedKey, stampOf(destination)) }
             forgetMobileData(app)
         }
         return true

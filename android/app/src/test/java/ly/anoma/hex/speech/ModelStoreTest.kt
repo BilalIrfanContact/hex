@@ -2,9 +2,12 @@ package ly.anoma.hex.speech
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,5 +69,22 @@ class ModelStoreTest {
             assertTrue(host, hostsModels(host))
         for (host in listOf("github.com.example.org", "raw.githubusercontent.com", "evilcdn.hf.co", "example.org"))
             assertFalse(host, hostsModels(host))
+    }
+
+    @Test fun aMatchingVerificationStampSkipsRehashingAndAStaleStampDeletesCorruptedFiles() {
+        val dir = createTempDirectory().toFile()
+        val model = File(dir, store.fileName)
+        RandomAccessFile(model, "rw").use { it.setLength(135373280L) }
+        val stamp = store.stampOf(model)
+        store.deleteIn(createTempDirectory().toFile()) // clear in-memory `checked`
+        // Matching stamp trusts the previously verified file without hashing its contents.
+        assertNotNull(store.verifiedIn(dir, storedStamp = stamp))
+        // Changing mtime invalidates the stamp, forcing a full SHA-256 check that rejects the zero-filled file.
+        store.deleteIn(createTempDirectory().toFile())
+        model.setLastModified(model.lastModified() + 5_000L)
+        var cleared = false
+        assertNull(store.verifiedIn(dir, storedStamp = stamp, clearStamp = { cleared = true }))
+        assertTrue(cleared)
+        assertFalse(model.exists())
     }
 }
