@@ -1,0 +1,31 @@
+id	group	lang	seconds	tech_terms	reference
+en01	en	en	3.60		The weather is lovely today, so let's go for a walk after lunch.
+en02	en	en	4.60		Please send the invoice to accounts at example dot com by Friday at 5 pm.
+en03	en	en	4.30		I'm gonna push the fix now and check if the tests pass in CI.
+en04	en	en	3.45		Can we move tomorrow's standup from 10 am to 11:30?
+en05	en	en	3.20		Don't forget to pull the latest changes before you open a new branch.
+en06	en	en	5.40		We cut the cold-start load time for almost three seconds down to under a second.
+en07	en	en	3.60		I'll review your pull request right after I finish debugging this memory leak.
+en08	en	en	5.75		Let's grab coffee near the office around four o'clock if you're free.
+en09	en	en	4.35		The build failed on Android because one native library was missing a flag.
+en10	en	en	4.05		Thanks for the quick reply, I'll update the docs and let you know once it's live.
+ur01	ur	hi-Latn	2.75		Main abhi ghar ja raha hoon, das minute mein pahunch jaunga.
+ur02	ur	hi-Latn	2.60		Kya tumne khana kha liya ya abhi order karna hai?
+ur03	ur	hi-Latn	2.55		Kal subah mujhe jaldi uthna hai kyunki ek zaroori kaam hai.
+ur04	ur	hi-Latn	2.40		Aaj mausam kaafi achha hai, shaam ko bahar chalte hain.
+ur05	ur	hi-Latn	3.50		Mujhe lagta hai tumne ghalat rasta le liya hai, wapas mudna padega.
+ur06	ur	hi-Latn	3.70		Jab tum free ho jao toh mujhe call kar lena, kuch baat karni hai.
+ur07	ur	hi-Latn	3.35		Yeh jagah pehle se kaafi badal gayi hai, ab yahan kaafi rush hota hai.
+ur08	ur	hi-Latn	3.10		Koi masla nahi hai, aaram se kar lo, koi jaldi wali baat nahi hai.
+mix01	mix	hi-Latn	2.60	client,friday,deployment	Client ne bola hai Friday tak deployment ho jaani chahiye.
+mix02	mix	hi-Latn	3.45	code,push,pr,review	Maine abhi code push kar diya hai, tum ek baar PR review kar lena.
+mix03	mix	hi-Latn	4.30	backend,api,slow,database,query,optimize	Backend API thodi slow chal rahi hai, shayad database query optimize karni padegi.
+mix04	mix	hi-Latn	3.30	branch,main,merge,tests,pass	Main is branch ko main mein merge kar raha hoon kyunki saare tests pass ho gaye hain.
+mix05	mix	hi-Latn	4.35	phone,model,locally,run,privacy,issue	Phone par model locally run kar raha hoon toh privacy ka koi issue nahi hai.
+mix06	mix	hi-Latn	3.85	feature,performance,improve,latency	Is feature ki performance kaafi improve ho gayi hai, latency aadhi reh gayi hai.
+mix07	mix	hi-Latn	3.80	meeting,cancel,direct,monday,demo	Kal wali meeting cancel ho gayi hai, ab direct Monday ko demo denge.
+mix08	mix	hi-Latn	4.10	build,fail,logs,check,cache,clear	Agar build fail ho jaye toh logs check kar lena, shayad cache clear karna pade.
+long01	long_en	en	16.25		I moved from Wispr Flow to Hex a while ago and it's been my daily driver on desktop. When I tried the Android app, I really missed having a floating mic button so I could keep my Gboard. Since Hex is open source, I built a floating button myself and it types straight at the cursor in any app.
+long02	long_en	en	19.20		The hardest part of running speech models on a phone isn't just picking a model with good accuracy. You also have to fit inside mobile memory, handle Android's background CPU limits, and keep latency low enough that dictation actually feels faster than typing. Measuring everything on real hardware caught bottlenecks that I would have never guessed.
+long03	long_mix	hi-Latn	15.55	android,optimizations,speed,cold,start,language,detection,model,reload,cache,dictation,wait,time	Aaj humne Android par kaafi optimizations ki hain aur speed pehle se kaafi behtar ho gayi hai. Sabse bada masla cold start aur language detection ka tha jo bar bar model reload karta tha. Ab dono cache ho gaye hain aur dictation ka wait time kaafi kam ho gaya hai.
+long04	long_mix	hi-Latn	18.25	phone,messages,type,urdu,english,mix,normal,dictation,models,translate,script,on-device,hinglish,model,add,internet,clean,roman	Jab main phone par messages type karta hoon toh zyada tar Urdu plus English mix bolta hoon. Normal dictation models ya toh sab kuch English mein translate kar dete hain ya phir script kharab kar dete hain. Isliye maine on-device Hinglish model add kiya jo bina internet ke clean Roman script likhta hai.
