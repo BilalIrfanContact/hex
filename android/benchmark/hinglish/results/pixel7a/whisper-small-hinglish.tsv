@@ -1,0 +1,30 @@
+en01	3143.6	12238.3	516.4	377280	ok	 the weather is lovely today so let's go for a walk after lunch
+en02	3704.2	14436.1	516.4	380572	ok	 please send the invoice to account at the rate example dot com by friday at five p m
+en03	3641.3	14195.4	516.4	380572	ok	 i am going to push the fix now and check if the test pass in si
+en04	3133.7	12221.2	516.4	380572	ok	 can we move to morose stand up from ten a m to eleven thirty
+en05	3142.0	12230.0	516.4	380572	ok	 don't forget to pull the latest changes before you open a new branch
+en06	4010.8	15662.7	516.4	383756	ok	 we cut the coldstar low time for almost three seconds down to under a second
+en07	2983.2	11627.4	516.4	383756	ok	 i'll review your pull request right after i finish debugging this memory leak
+en08	3918.9	15352.5	516.4	383896	ok	 let's grab coffee near the office around four o'clock if you are free
+en09	3586.0	14014.7	516.4	383896	ok	 the bill failed on android because one native library was missing a flag
+en10	3537.8	13812.1	516.4	383896	ok	 thanks for the quick reply i'll update the doc's and let you know one day it's live
+ur01	2826.1	11019.0	516.4	383896	ok	 main abhi ghar ja raha hu das minit mein pahunch jaunga
+ur02	2783.9	10863.0	516.4	383896	ok	 kya tumne khana kha liya ya abhi order karna hai
+ur03	3269.0	12747.3	516.4	383896	ok	 kal subah mujhe jaldi utna hai kyunki ek zaroori kaam hai kal subah mujhe jaldi utna hai kyunki ek zaroori kaam hai kal subah mujhe jaldi utna hai kyunki
+ur04	2783.8	10834.7	516.4	383896	ok	 aaj mausam kaafi achi hai shaam ko bhar chalte hain
+ur05	3177.7	12357.6	516.4	383896	ok	 mujhe lagta hai to main galat raasta le liya hai wapas marna padega
+ur06	3077.3	12012.0	516.4	383896	ok	 jab tum free ho jaao to mujhe call kar lena kuch baat karni hai
+ur07	3186.7	12452.3	516.4	383896	ok	 ye jagah pehle se kaafi badal gayi hai ab yahan kaafi rush hota hai
+ur08	3280.8	12797.6	516.4	383896	ok	 koi masla nahi aaram se ghar lo koi jaldi wali baat nahi hai
+mix01	3100.6	12049.8	516.4	383896	ok	 offline ne bola friday tak development ho jani chahiye
+mix02	3037.1	11858.8	516.4	383896	ok	 maine abhi code push kar diya hai to main ek bar pr review kar lena
+mix03	3626.5	14175.6	516.4	383896	ok	 back end api thodi slow chal rahi hai shayad date base curia optimize karni padegi
+mix04	3283.9	12787.0	516.4	383896	ok	 main spanish mein main mein march kar raha hu kyunki saare test pass ho gaye hain
+mix05	3636.8	14215.8	516.4	383896	ok	 phone par model local run kar raha hu to privacy ka koi issue nahi hai
+mix06	3236.2	12656.6	516.4	383896	ok	 is feature ki performance kaafi improvement ho gayi hai latency aadi rahi hai
+mix07	2818.7	10992.5	516.4	383896	ok	 kal wali meeting cancel ho gayi hai aap direct monday ko demo denge
+mix08	3627.9	14190.6	516.4	383896	ok	 agar bill fail ho jaaye to log check check kar lena shayad cash clear karna pade
+long01	13195.3	52039.9	516.4	421444	ok	 i moved from whisper flow to hex a while ago and it's been my daily driver on desktop when i tried the android drive i really missed having a floating mic button so i could keep my gboard since hex is open source i built a floating button myself and it types straight at the cursor in any app
+long02	13419.5	52919.9	516.4	422836	ok	 the hardest part of running speech models on a phone isn't just picking the model with good accuracy you also have to fit inside the memory handle aneroids background cp o limits and keep latency low enough that dictation actually feels faster than typing measuring everything on a real hardbit got bottlenecked that i would have never guessed
+long03	12666.5	49905.0	516.4	422836	ok	 aaj humne android par kaafi optimization kiye aur speed pehle se kaafi behatar hai ho gayi sabse bada problem cold start aur language diction ka tha jo baar baar modeling load karta tha ab dono cash ho gaye hain aur diction ka wait time kaafi kam ho gaya hai
+long04	14304.1	56414.1	516.4	422836	ok	 jab main phone par message type karta hu to zyadatar urdu plus english mix bolta hu normal decoration models ya to sab kuch english mein translate kar dete hain ya phir script kharab kar dete hain isliye maine on deep wnes english model add kiya jo bina internet ke clean roman script likhta hai

@@ -1,0 +1,14 @@
+en01	4805.1	16739.6	825.4	1419248	ok	The weather is lovely today so let s go for a walk after lunch.
+en02	5077.1	19154.4	825.4	1437296	ok	Please send the invoice to accounts@example.com by Friday at 5 PM.
+en03	4537.4	17210.7	825.4	1437296	ok	I m gonna push the fix now and check if the test passed in CI.
+en04	4176.9	15249.4	825.4	1437296	ok	Can we move tomorrow to stand up from 10 AM to 11:30?
+ur01	3627.1	13496.0	825.4	1437296	ok	Main bhi ghar ja raha hoon das minute mein pahunch jaunga
+ur02	3645.0	13207.9	825.4	1437296	ok	Kya tumne khana kha liya ya abhi order karna hai
+ur03	4296.8	14573.3	825.4	1437296	ok	Kal subah mujhe jaldi uthna hai kyonki ek zaroori kaam hai
+ur04	3416.6	12392.2	825.4	1437296	ok	Aaj mausam kaafi achha hai shaam ko baahar chalte hain
+mix01	3518.5	13099.6	825.4	1437296	ok	Flank ne bola hai Friday tak deployment ho jaani chahiye
+mix02	4215.8	15820.4	825.4	1437296	ok	Maine abhi code push kar diya hai tum ek baar PR review kar lena
+mix03	5248.8	19719.2	825.4	1437296	ok	Back end API thodi slow chal rahi hai shayad database ke liye optimize karni padegi
+mix04	4332.6	16162.7	825.4	1437296	ok	Main is branch ko main mein merge kar raha hoon kyonki saare test pass ho gaye hain
+long01	18042.8	66399.9	825.4	1617276	ok	I moved from Whisperflow to Hex a while ago and it s been my daily driver on desktop. When I tried the Android drive I really missed having a floating mic button so I could keep my G board. Since Hex is open source I built a floating button myself and it types straight at the cursor in any app.
+long03	17131.3	64903.0	825.4	1617276	ok	Aaj humne Android par kaafi optimizations kiye hain aur speed pehle se kaafi behtar hai ho gayi hai Sabse bada masla cold start aur language dictation ka tha jo baar baar model reload karta tha Ab dono cash ho gaye hain aur dictation ka wait time kaafi kam ho gaya hai

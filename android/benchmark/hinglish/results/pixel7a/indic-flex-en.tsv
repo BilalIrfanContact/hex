@@ -1,0 +1,30 @@
+en01	2670.8	9222.0	868.2	1419264	ok	The weather is lovely today so let s go for a walk after lunch.
+en02	3087.0	11131.8	868.2	1437308	ok	Please send the invoice to accounts@example.com by Friday at 5 PM.
+en03	2784.5	10230.6	868.2	1437308	ok	I m gonna push the fix now and check if the test passed in CI.
+en04	2479.1	8995.0	868.2	1437308	ok	Can we move tomorrow to stand up from 10 AM to 11:30?
+en05	2430.6	8851.2	868.2	1437308	ok	Don't forget to pull the latest changes before you open a new branch.
+en06	3304.0	12063.4	868.2	1451584	ok	We cut the cold start load time for almost 3 seconds down to under a second.
+en07	2585.6	9296.6	868.2	1451584	ok	I ll review your call request right after I finish debugging this memory leak
+en08	3492.0	13022.4	868.2	1457364	ok	Let s scrape coffee near the office around 4 o'clock if you are free.
+en09	2981.0	10914.2	868.2	1457364	ok	The build failed on Android because one native library was missing a flag.
+en10	2908.8	10417.3	868.2	1457364	ok	Thanks for the quick reply I ll update the docs and let you know once it s live.
+ur01	2328.9	8116.8	868.2	1457364	ok	Main bhi ghar ja raha hoon das minute mein pahunch jaunga
+ur02	2271.5	7730.3	868.2	1457364	ok	Kya tum ne khana kha liya ya abhi order karna hai
+ur03	2263.1	8054.0	868.2	1457364	ok	Kal subah mujhe jaldi uthna hai kyunki ek zaroori kaam hai
+ur04	2109.3	7545.8	868.2	1457364	ok	Aaj mausam kaafi achha hai shaam ko bahar chalte hain
+ur05	2969.6	10565.5	868.2	1457364	ok	Mujhe lagta hai tumhein ghalat rasta le liya hai wapas marna padega
+ur06	4466.8	12297.8	868.2	1457364	ok	Jab tum free ho jao to mujhe call kar lena kuch baat karni hai
+ur07	3579.8	11752.4	868.2	1457364	ok	Yeh jagah pehle se kafi badal gayi hai ab yahan kafi rush hota hai
+ur08	2723.3	9255.2	868.2	1457364	ok	Koi masla nahi aaram se kar lao koi jaldi wali baat nahi hai
+mix01	2213.1	7697.7	868.2	1457364	ok	Friends ne bola Friday tak deployment ho jani chahiye
+mix02	2828.1	9898.7	868.2	1457364	ok	Maine abhi code push kar diya hai tum ek baar PR review kar lena
+mix03	3306.9	12152.1	868.2	1457364	ok	Back end API thodi slow chal rahi hai shayad database ke liye optimize karni padegi
+mix04	2753.2	10025.1	868.2	1457364	ok	Main is branch ko main mein merge kar raha hoon kyunki saare test pass ho gaye hain
+mix05	3112.2	11132.9	868.2	1457364	ok	PhonePe model locally runs to privacy ka issue nahi hai
+mix06	3040.0	11027.5	868.2	1457364	ok	Is feature ki performance kafi improve ho gayi hai latency aadhi reh gayi hai
+mix07	2837.3	10349.2	868.2	1457364	ok	Kal wali meeting cancel ho gayi hai ab direct Monday ko demo denge
+mix08	3171.4	11620.0	868.2	1457364	ok	Agar bill fail ho jaye to logs check kar lena shayad cash hi clear karna pade
+long01	11579.2	43186.3	868.2	1615208	ok	I moved from Whisperflow to Hex a while ago and it s been my daily driver on desktop. When I tried the Android drive I really missed having a floating mic button so I could keep my G board. Since Hex is open source I built a floating button myself and it types straight at the cursor in any app.
+long02	13566.9	49416.6	868.2	1615208	ok	The hardest part of running speech models on a phone isn t just picking the model with good accuracy You also have to fit inside the memory handle Androids background CPU limits and keep latency low enough that dictation actually feels faster than typing Measuring everything on a real hardware got bottlenecks that I would have never guessed.
+long03	12509.3	43879.9	868.2	1615208	ok	Aaj hamne Android par kaafi optimizations kiye hain aur speed pehle se kaafi behtar hai ho gayi hai Sabse bada masla cold start aur language dictation ka tha jo baar baar model reload karta tha Ab dono cash ho gaye hain aur dictation ka wait time kaafi kam ho gaya hai
+long04	15268.0	53499.7	868.2	1615208	ok	Jab main phone par message type karta hoon to zyadatar Urdu plus English mix bolta hoon Normal dictation models ya to sab kuch English mein translate kar dete hain ya phir script kharab kar dete hain isliye maine OnDavise English model add kiya jo bina internet ke clean Roman script likhta hai

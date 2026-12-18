@@ -1,0 +1,30 @@
+en01	2078.8	7928.7	416.2	393364	ok	 The weather is lovely today so let's go for a walk after lunch.
+en02	2403.9	9377.5	416.2	396396	ok	 Please send the invoice to accounts at the rate example.com by Friday at 5pm.
+en03	2425.1	9484.2	416.2	396396	ok	 I'm gonna push the fix now and check if the test pass in CI.
+en04	2382.4	9290.6	416.2	396396	ok	 Can we move tomorrow to stand up from 10am to 11.30pm?
+en05	2469.2	9617.3	416.2	396396	ok	 Don't forget to pull the latest changes before you open a new branch.
+en06	3129.3	12231.1	416.2	399672	ok	 We cut the cold start load time for almost 3 seconds down to under a second.
+en07	2388.6	9301.8	416.2	399672	ok	 I'll review your pull request right after I finish debugging this memory leak.
+en08	3123.3	12169.0	416.2	399672	ok	 Let's grab copy near the office around 4 o'clock if you're free.
+en09	2760.6	10782.7	416.2	399672	ok	 The bill failed on Android because one native library was missing a flag.
+en10	2823.8	11004.3	416.2	399672	ok	 Thanks for the quick reply, I'll update the docs and let you know once it's live.
+ur01	2391.8	9297.4	416.2	399672	ok	 I am going home now, I will reach in 10 minutes.
+ur02	2346.1	9117.4	416.2	399672	ok	 that you ate or ordered food?
+ur03	2080.4	8079.4	416.2	399672	ok	 I have to get up early tomorrow because I have an important work to do.
+ur04	2065.5	8005.6	416.2	399672	ok	 The weather is good today, let's go out in the evening.
+ur05	2453.7	9558.6	416.2	399672	ok	 I think I took the wrong path, I will have to go back.
+ur06	2901.5	10666.7	416.2	399672	ok	 When you are free, call me. I want to talk to you.
+ur07	2535.6	9879.0	416.2	399672	ok	 This place has changed a lot since then, now it's very crowded here.
+ur08	2517.2	9810.9	416.2	399672	ok	 No problem, do it easily. No hurrying.
+mix01	2516.5	9814.2	416.2	399672	ok	 The client said that he should get his deployment by Friday.
+mix02	2506.9	9782.1	416.2	399672	ok	 I just pushed the code so you can review the PR
+mix03	3024.7	11788.5	416.2	399672	ok	 Backend API is running slowly, maybe we will optimize the database query.
+mix04	2582.8	10058.7	416.2	399672	ok	 I am merging this branch because all tests have been passed.
+mix05	3011.0	11754.7	416.2	399672	ok	 If I am running the model locally on my phone, then there is no issue with privacy.
+mix06	2931.4	11444.9	416.2	399672	ok	 This feature's performance has improved a lot, latency is half
+mix07	2642.8	10290.5	416.2	399672	ok	 The meeting tomorrow is cancelled, now we will give a demo on Monday.
+mix08	3456.9	13496.1	416.2	399672	ok	 If the bill fails, we'll have to check the logs.
+long01	13570.7	53482.2	416.2	437492	ok	 I moved from Whisperflow to Hex a while ago and it's been my daily driver on desktop. When I tried the Android I really missed having a floating mic button so I could keep my Gboard. Since Hex is open source I built a floating button myself and it types straight at the cursor in any app.
+long02	13011.9	51280.6	416.2	438976	ok	 The hardest part of running speech models on a phone isn't just picking the model with good accuracy. You also have to fit inside the memory, handle in rights, background, CPU limits and keep latency low enough that dictation actually feels faster than typing. Measuring everything on a real hardware called bottlenecks that I would have never guessed.
+long03	12391.4	48864.8	416.2	438976	ok	 Today we have optimized the Android version and the speed is much better than before. The biggest problem is the cold start and language dictation which was not loaded properly. Now both the cache are done and the wait time for dictation is reduced.
+long04	12658.6	49816.9	416.2	438976	ok	 When I type messages on my phone, I mostly speak Urdu and English. Normal Decoration Models either translate everything in English or spoil the script. That's why I added an on-device English model which is written without internet clean Roman script.

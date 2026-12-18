@@ -1,0 +1,30 @@
+en01	14852.0	58590.8	304.9	437364	ok	 The weather is lovely today, so let's go for a walk after lunch.
+en02	16139.0	62696.7	304.9	437404	ok	 Please send the invoice to accounts at the rate example dot com by Friday at 5 p.m.
+en03	16256.7	63356.3	304.9	437404	ok	 I'm gonna push the fix now and check if the test pass in CI.
+en04	15659.6	61781.2	304.9	437404	ok	 Can we move tomorrow to stand up from 10am to 11am 30?
+en05	15038.4	59371.5	304.9	437404	ok	 Don't forget to pull the latest changes before you open a new branch.
+en06	16359.7	64544.7	304.9	437404	ok	 We cut the cold start load time for almost 3 seconds down to under a second.
+en07	15105.3	59602.4	304.9	437404	ok	 I'll review your call request right after I finish debugging this memory leak.
+en08	16295.5	64276.8	304.9	437404	ok	 Let's grab copy near the office around 4 o'clock if you're free.
+en09	15479.8	61114.8	304.9	437404	ok	 The bill failed on Android because one native library was missing a flag.
+en10	16101.5	63499.6	304.9	437404	ok	 Thanks for the quick reply, I'll update the docs and let you know once it's live.
+ur01	16115.4	63630.0	304.9	437404	ok	 मे अग अग जा अ दस मिग मे पान जाँगग?
+ur02	15767.7	62210.0	304.9	437404	ok	 کہ تم نے کانا کھالیہا یا ابھی اڑر کرنا
+ur03	15711.2	61906.1	304.9	437404	ok	 کل سبہ مجھے جلی اٹن کیوکے ایک ضروری کام ہے؟
+ur04	16723.6	65887.2	304.9	437404	ok	 अज मुओ सम का फफ अग जाम को बार जाँ दिख न हुट वार �
+ur05	18210.1	71809.3	304.9	437404	ok	 मूज द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ द़ �
+ur06	16801.8	64766.4	304.9	437404	ok	 جب تم فیح ہو تو مجھے کال کر لی نا کچھ بات کرنی ہے
+ur07	15697.3	61975.2	304.9	437404	ok	 یہ جگہ پیلے سے کافی بدھتے گئیے ابیہاں کافی راش ہوتا ہے
+ur08	15618.0	61647.9	304.9	437404	ok	 کوئی مسئلہ نیارام سے کر لو کوئی جلدین والی بات نہیں ہے
+mix01	17052.9	67303.4	304.9	437404	ok	 अ अ अ पाज़ न पाज़ दिख दिख दिख दिख दिख दिख दि�
+mix02	17650.7	69677.8	304.9	437404	ok	 अ आ़ अग बी कोट पूष कर दिए दिए दिए दिए दिए दिए दिए दिए दि�
+mix03	17381.5	68622.7	304.9	437404	ok	 बैक्यंद एपिय जोडी स्वो ज़़ ज़़ अगे शाज देटबे स्विरी अपनमाज करनी रगे�
+mix04	15956.9	62983.2	304.9	437404	ok	 میں اس پرانس کو مرش کر رہوں کیون سارے ٹیس پاس ہو گئے ہیں
+mix05	17029.7	67157.6	304.9	437404	ok	 फों पर मोडल लोकली रन कर राँ, तो प्राइविसि का कोई शु नहीं है.
+mix06	17966.9	70933.2	304.9	437404	ok	 इस फीटग की परफमेस काफी प्रुँग होगागे है, लेटिन सी अदी अदी रहे गये.
+mix07	17954.8	70889.8	304.9	437404	ok	 अग अग एग एग एग एग हो गगग हो गगा एग एग एग एग हो गगा एग एग एग
+mix08	17206.8	67924.0	304.9	437404	ok	 अगर भील पेल होगा है, तो लोगs जेक खेक ग़ेना शाइत केशिक लेर कना पडे
+long01	26430.4	104452.2	304.9	437404	ok	 I moved from Whisperflow to Hex a while ago and it's been my daily driver on desktop. When I tried the Android I really missed having a floating mic button so I could keep my Gboard. Since Hex is open source I built a floating button myself and it types straight at the cursor in any app.
+long02	26584.6	105067.2	304.9	437688	ok	 The hardest part of running speech models on a phone isn't just picking the model with good accuracy. You also have to fit inside the memory, handle in rights, background, CPU limits and keep latency low enough that dictation actually feels faster than typing. Measuring everything on a real hardware called bottlenecks that I would have never guessed.
+long03	34771.3	137379.8	304.9	438200	ok	 आज आम नद्रोइट पर काफी अप्तिमाँईश्यान्स कीईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईईई�
+long04	35188.3	138967.4	304.9	438476	ok	 ज़़ में फोँईग़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़़

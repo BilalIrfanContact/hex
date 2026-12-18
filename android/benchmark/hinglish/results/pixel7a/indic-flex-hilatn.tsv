@@ -1,0 +1,30 @@
+en01	2730.9	8519.4	1063.8	1419152	ok	The weather is lovely today so let s go for a walk after lunch
+en02	2587.5	9112.3	1063.8	1437200	ok	Please send the invoice to accounts at the rate exemple com by Friday at paanch p m
+en03	2114.7	7540.8	1063.8	1437200	ok	I m gonna push the fix now and check if the test pass any C I
+en04	1911.8	6646.3	1063.8	1437200	ok	Can we move tomorrow to stand up from padhen a m to eleven thirty
+en05	1859.8	6435.1	1063.8	1437200	ok	Don t forget to pull the latest changes before you open a new branch
+en06	2783.1	9855.9	1063.8	1451660	ok	Week at the cold start load time for almost moon seconds down to under a second
+en07	2444.1	8523.2	1063.8	1451660	ok	I ll review your call request right after I finish debugging this memory leak
+en08	3110.4	11297.3	1063.8	1457184	ok	Let scrape coffee near the office around nau o clock if you are free
+en09	2451.1	8734.7	1063.8	1457184	ok	The bill failed on Android because one native library was missing a flag
+en10	2430.7	8576.5	1063.8	1457184	ok	Thanks for the quick reply I ll update the docs and let you know once it s live
+ur01	2054.4	7045.5	1063.8	1457184	ok	Main bhi ghar ja raha hoon das minute mein pahunch jaunga
+ur02	2062.0	6876.2	1063.8	1457184	ok	Kya tumne khana kha liya ya abhi order karna hai
+ur03	2489.1	7533.9	1063.8	1457184	ok	Kal subah mujhe jaldi uthna hai kyonki ek zaroori kaam hai
+ur04	3100.6	8000.1	1063.8	1457184	ok	Aaj mausam kaafi achha hai shaam ko baahar chalte hain
+ur05	4376.9	11278.9	1063.8	1457184	ok	Mujhe lagta hai tumhein galat rasta le liya hai wapas marna padega
+ur06	3298.8	10415.7	1063.8	1457184	ok	Jab tum free ho jao toh mujhe call kar lena kuch baat karni hai
+ur07	3570.5	11113.4	1063.8	1457184	ok	Yeh jagah pehle se kaafi badal gayi hai ab yahan kaafi rush hota hai
+ur08	3470.7	10348.9	1063.8	1457184	ok	Koi masla nahi aaram se kar lo koi jaldi wali baat nahi hai
+mix01	2641.9	8695.5	1063.8	1457184	ok	Friend ne bola hai Friday tak deployment ho jaani chahiye
+mix02	4562.9	11974.1	1063.8	1457184	ok	Maine abhi code push kar diya hai tum ek baar PR review kar lena
+mix03	5247.1	15938.6	1063.8	1457184	ok	Back end API thodi slow chal rahi hai shayad database ke liye optimize karni padegi
+mix04	3652.2	11811.4	1063.8	1457184	ok	Main is branch ko main mein merge kar raha hoon kyonki saare test pass ho gaye hain
+mix05	5815.9	15296.2	1063.8	1457184	ok	Phone par model locally run kar raha hoon toh privacy ka koi issue nahi hai
+mix06	4346.4	13143.3	1063.8	1457184	ok	Is feature ki performance kaafi improve ho gayi hai latency aadhi reh gayi hai
+mix07	3597.9	11492.5	1063.8	1457184	ok	Kal wali meeting cancel ho gayi hai ab direct Monday ko demo denge
+mix08	3696.4	11937.1	1063.8	1457184	ok	Agar bill fail ho jaye toh logs check kar lena shayad cash hi clear karna pade
+long01	11327.1	41910.6	1063.8	1457184	ok	I moved from Whisperflow to Hex a while ago and it s been my daily driver on desktop When I tried the Android drive I really missed having a floating mic button so I could keep my G board Since Hex is open source I built a floating button myself and it types straight at the cursor in any app
+long02	12854.7	48280.4	1063.8	1462908	ok	The hardest parts of running speech models on a phone isn t just picking the model with good accuracy You also have to fit inside the memory handle Androids background C P U limits and keep latency low enough that dictation actually feels faster than typing Measuring everything on a real hardware got bottlenecks that I would have never guessed
+long03	11208.1	42078.2	1063.8	1462908	ok	Aaj humne Android par kaafi optimizations kiye hain aur speed pehle se kaafi behtar hai ho gayi hai Sabse bada masla cold start aur language dictation ka tha jo baar baar model reload karta tha Ab dono cash ho gaye hain aur dictation ka wait time kaafi kam ho gaya hai
+long04	13633.4	50138.9	1063.8	1462908	ok	Jab main phone par message type karta hoon toh zyadatar Urdu plus English mix bolta hoon Normal dictation models ya toh sab kuch English mein translate kar dete hain ya phir script kharab kar dete hain Isliye maine OnDevice English model add kiya jo bina internet ke clean Roman script likhta hai
